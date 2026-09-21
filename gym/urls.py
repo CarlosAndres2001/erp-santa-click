@@ -1,10 +1,6 @@
 from django.urls import path
 from . import views
-from .views import (
-    cocina_kanban,
-    actualizar_estado_cocina, 
-    kanban_pedidos_json
-)
+
 urlpatterns = [
     # =======================
     # ROL
@@ -79,7 +75,6 @@ urlpatterns = [
     # =======================
     path('productos-terminados/', views.producto_list, name='producto_list'),
     path('productos-terminados/crear/', views.crear_producto_terminado, name='crear_producto_terminado'),
-    #path('productos-terminados/editar/', views.producto_terminado_edit, name='producto_terminado_edit'),
     path('productos/variante/<int:variante_id>/editar/', views.producto_variante_edit, name='producto_terminado_edit'),
     path('productos-terminados/eliminar/', views.producto_terminado_delete, name='producto_terminado_delete'),
     path('productos-terminados/importar/', views.importar_productos_terminados, name='importar_productos_terminados'),
@@ -96,6 +91,10 @@ urlpatterns = [
     path('reportes/kardex/', views.reporte_kardex, name='reporte_kardex'),
     path('api/reporte-kardex/', views.api_reporte_kardex, name='api_reporte_kardex'),
     path('api/buscar-productos/', views.api_buscar_productos, name='api_buscar_productos'),
+    path('reportes/inventario/', views.reporte_inventario, name='reporte_inventario'),
+    path('reportes/pagos/', views.reporte_pagos, name='reporte_pagos'),
+    path('reportes/vencimientos/', views.reporte_vencimientos, name='reporte_vencimientos'),
+    
     #=======================
     # INSUMO
     #=======================
@@ -108,7 +107,6 @@ urlpatterns = [
     # PRECIO PRODUCTO
     # =======================
     path('precioproducto/', views.registrar_precios_por_sucursal, name='precioproducto_list'),
-
 
     # =======================
     # TIPO INGRESO
@@ -217,6 +215,7 @@ urlpatterns = [
     path('traspaso/comprobante/<int:traspaso_id>/', views.traspaso_comprobante, name='traspaso_comprobante'),
     path('api/almacenes-por-sucursal/', views.almacenes_por_sucursal, name='almacenes_por_sucursal'),
     path('api/buscar-variantes-stock/', views.buscar_variantes_stock, name='buscar_variantes_stock'),
+    
     # ====================================================
     # EGRESO MONETARIO
     # ====================================================

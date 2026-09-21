@@ -352,7 +352,12 @@ class ProductoVariante(models.Model):
     maneja_stock = models.BooleanField(default=False)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
-
+    es_favorito = models.BooleanField(default=False, help_text="Marcar para que aparezca primero en la pantalla de ventas")
+    es_materia_prima = models.BooleanField(default=False,help_text="Si es materia prima, se puede usar en recetas de productos procesados")
+    mostrar_en_catalogo_web = models.BooleanField(default=False, help_text="Marcar para que aparezca en el catálogo web público")
+    destacado_catalogo = models.BooleanField(default=False, help_text="Marcar para destacar en el home del catálogo web")
+    descripcion_web = models.TextField(blank=True, null=True, help_text="Descripción comercial para el catálogo web")
+    
     def __str__(self):
         return f"{self.producto.nombre} - {self.nombre_variante}"
 
@@ -782,6 +787,7 @@ class DetalleCompra(models.Model):
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+    fecha_vencimiento = models.DateField(null=True, blank=True, help_text="Fecha de vencimiento del lote/producto (opcional)")
     
     class Meta:
         db_table = 'detalle_compra'
@@ -969,7 +975,6 @@ class Plan(models.Model):
 
     def __str__(self):
         return self.nombre
-
 
 #================
 # Modelo Membresia

@@ -1471,17 +1471,14 @@
         }
 
         function actualizarPreciosUI(nuevosPrecios) {
-            document.querySelectorAll('.producto-card').forEach(card => {
+            // ==================================================
+            // 1. Actualizar cards de producto (modo "todas")
+            // ==================================================
+            document.querySelectorAll('.producto-card[data-tipo="producto"]').forEach(card => {
                 const id = card.dataset.id;
-                const tipo = card.dataset.tipo;
-                
-                if (tipo === 'producto' && nuevosPrecios[id] !== undefined) {
+                if (nuevosPrecios[id] !== undefined) {
                     const nuevoPrecio = nuevosPrecios[id];
-                    
-                    // 1. Actualizar el dataset
                     card.dataset.precio = nuevoPrecio;
-                    
-                    // 2. Actualizar el texto visual en la tarjeta
                     const precioSpan = card.querySelector('.producto-precio');
                     if (precioSpan) {
                         precioSpan.textContent = `Bs ${parseFloat(nuevoPrecio).toFixed(2)}`;
@@ -1489,25 +1486,75 @@
                 }
             });
 
-            // 3. Recalcular el carrito activo con los precios actualizados
+            // ==================================================
+            // 2. Actualizar objeto PRODUCTOS_AGRUPADOS (modo agrupado)
+            // ==================================================
+            for (const pid in PRODUCTOS_AGRUPADOS) {
+                const grupo = PRODUCTOS_AGRUPADOS[pid];
+                grupo.variantes.forEach(v => {
+                    if (nuevosPrecios[v.id] !== undefined) {
+                        v.precio = parseFloat(nuevosPrecios[v.id]);
+                    }
+                });
+            }
+
+            // ==================================================
+            // 3. Actualizar cards de grupo (modo agrupado)
+            //    Solo las de 1 sola variante muestran precio
+            // ==================================================
+            document.querySelectorAll('.producto-card--grupo').forEach(card => {
+                const productoId = parseInt(card.dataset.productoId);
+                const data = PRODUCTOS_AGRUPADOS[productoId];
+                if (!data) return;
+
+                if (data.variantes.length === 1) {
+                    const variante = data.variantes[0];
+                    const precioSpan = card.querySelector('.producto-precio');
+                    if (precioSpan) {
+                        precioSpan.textContent = `Bs ${parseFloat(variante.precio).toFixed(2)}`;
+                    }
+                }
+            });
+
+            // ==================================================
+            // 4. Recalcular carrito con nuevos precios
+            // ==================================================
             recalcularCarritoConNuevosPrecios();
         }
 
         function recalcularCarritoConNuevosPrecios() {
             if (carrito.length === 0) return;
-            
+
             carrito = carrito.map(item => {
+                let nuevoPrecio = null;
+
+                // 1. Buscar en cards del DOM (modo "todas")
                 const card = document.querySelector(`.producto-card[data-id="${item.id}"][data-tipo="${item.tipo}"]`);
-                if (card) {
-                    const nuevoPrecio = parseFloat(card.dataset.precio);
+                if (card && card.dataset.precio) {
+                    nuevoPrecio = parseFloat(card.dataset.precio);
+                }
+
+                // 2. Si no hay card, buscar en PRODUCTOS_AGRUPADOS (modo agrupado)
+                if (nuevoPrecio === null) {
+                    for (const pid in PRODUCTOS_AGRUPADOS) {
+                        const grupo = PRODUCTOS_AGRUPADOS[pid];
+                        const variante = grupo.variantes.find(v => v.id === item.id);
+                        if (variante) {
+                            nuevoPrecio = variante.precio;
+                            break;
+                        }
+                    }
+                }
+
+                if (nuevoPrecio !== null && !isNaN(nuevoPrecio)) {
                     item.precio = nuevoPrecio;
                     item.subtotal = item.cantidad * nuevoPrecio;
                 }
+
                 return item;
             });
-            
-            // Ejecuta la función nativa que renderiza el carrito y los totales
-            actualizarCarrito(); 
+
+            actualizarCarrito();
         }
 
         // Listener para cambio de almacén

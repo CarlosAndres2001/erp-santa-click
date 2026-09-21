@@ -1,0 +1,333 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container-fluid px-4">
+
+    <!-- ENCABEZADO -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <h2 class="mb-0">
+            <i class="bi bi-cash-coin text-primary me-2"></i>Reporte de Pagos
+        </h2>
+        <div class="d-flex flex-wrap gap-2">
+            <span class="badge bg-primary bg-opacity-10 text-primary p-2">
+                <i class="bi bi-calendar3 me-1"></i> {{ fecha_actual|date:"d/m/Y" }}
+            </span>
+            <button id="btnExportarExcel" class="btn btn-success shadow-sm">
+                <i class="bi bi-file-earmark-excel me-1"></i> Exportar Excel
+            </button>
+        </div>
+    </div>
+
+    {% if mostrando_hoy %}
+    <div class="alert alert-info alert-dismissible fade show shadow-sm" role="alert">
+        <div class="d-flex align-items-center">
+            <i class="bi bi-calendar-check-fill fs-4 me-2"></i>
+            <div>
+                <strong>Pagos de hoy:</strong> Mostrando solo los del día.
+                Usa los filtros para ver otros rangos.
+            </div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    {% endif %}
+
+    <!-- KPI CARDS -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3 col-sm-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="bg-primary bg-opacity-10 rounded-3 p-3 me-3">
+                        <i class="bi bi-receipt text-primary fs-3"></i>
+                    </div>
+                    <div>
+                        <h6 class="text mb-0 small text-uppercase">Transacciones</h6>
+                        <h3 class="mb-0 fw-bold">{{ cantidad }}</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="bg-success bg-opacity-10 rounded-3 p-3 me-3">
+                        <i class="bi bi-cash-stack text-success fs-3"></i>
+                    </div>
+                    <div>
+                        <h6 class="text mb-0 small text-uppercase">Total Cobrado</h6>
+                        <h3 class="mb-0 fw-bold">Bs. {{ total_cobrado|floatformat:2|default:"0.00" }}</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="bg-info bg-opacity-10 rounded-3 p-3 me-3">
+                        <i class="bi bi-arrow-repeat text-info fs-3"></i>
+                    </div>
+                    <div>
+                        <h6 class="text mb-0 small text-uppercase">Total Recibido</h6>
+                        <h3 class="mb-0 fw-bold">Bs. {{ total_recibido|floatformat:2|default:"0.00" }}</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="bg-warning bg-opacity-10 rounded-3 p-3 me-3">
+                        <i class="bi bi-graph-up-arrow text-warning fs-3"></i>
+                    </div>
+                    <div>
+                        <h6 class="text mb-0 small text-uppercase">Promedio x Pago</h6>
+                        <h3 class="mb-0 fw-bold">Bs. {{ ticket_promedio|floatformat:2|default:"0.00" }}</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- DESGLOSE POR MÉTODO DE PAGO -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3 border-0">
+            <div class="d-flex align-items-center">
+                <i class="bi bi-pie-chart-fill text-primary me-2"></i>
+                <h5 class="mb-0 fw-bold text">Desglose por Método de Pago</h5>
+            </div>
+        </div>
+        <div class="card-body">
+            <div class="row g-3">
+                {% for d in desglose_metodos %}
+                <div class="col-md-3 col-sm-6">
+                    <div class="border rounded-3 p-3">
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <span class="badge bg-opacity-1 text">
+                                <i class="bi bi-wallet2 me-1"></i>
+                                {{ d.metodo_pago__nombre }}
+                            </span>
+                            <span class="small text">{{ d.cantidad }} pago{{ d.cantidad|pluralize }}</span>
+                        </div>
+                        <h4 class="mb-0 fw-bold">Bs. {{ d.total|floatformat:2 }}</h4>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="col-12 text-center py-3">
+                    <p class="text-muted mb-0 small">No hay pagos con esos filtros</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <!-- FILTROS -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3 border-0">
+            <div class="d-flex align-items-center">
+                <i class="bi bi-funnel-fill text-primary me-2"></i>
+                <h5 class="mb-0 fw-bold text">Filtros de Búsqueda</h5>
+                <span class="badge bg-secondary ms-2">{{ pagos|length }} resultados</span>
+            </div>
+        </div>
+        <div class="card-body">
+            <form method="get" class="row g-3">
+
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text">
+                        <i class="bi bi-calendar-range me-1"></i> Desde
+                    </label>
+                    <input type="date" name="fecha_desde" class="form-control form-control-sm" value="{{ fecha_desde }}">
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text">
+                        <i class="bi bi-calendar-range me-1"></i> Hasta
+                    </label>
+                    <input type="date" name="fecha_hasta" class="form-control form-control-sm" value="{{ fecha_hasta }}">
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text">
+                        <i class="bi bi-credit-card me-1"></i> Método
+                    </label>
+                    <select name="metodo_id" class="form-select form-select-sm">
+                        <option value="">Todos</option>
+                        {% for m in metodos_pago %}
+                            <option value="{{ m.id }}" {% if metodo_id == m.id|stringformat:"s" %}selected{% endif %}>
+                                {{ m.nombre }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text">
+                        <i class="bi bi-building me-1"></i> Sucursal
+                    </label>
+                    <select name="sucursal_id" class="form-select form-select-sm">
+                        <option value="">Todas</option>
+                        {% for s in sucursales %}
+                            <option value="{{ s.id }}" {% if sucursal_id == s.id|stringformat:"s" %}selected{% endif %}>
+                                {{ s.nombre }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text">
+                        <i class="bi bi-arrows-expand me-1"></i> Canal
+                    </label>
+                    <select name="canal_id" class="form-select form-select-sm">
+                        <option value="">Todos</option>
+                        {% for c in canales %}
+                            <option value="{{ c.id }}" {% if canal_id == c.id|stringformat:"s" %}selected{% endif %}>
+                                {{ c.nombre }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text">
+                        <i class="bi bi-person-badge me-1"></i> Cajero
+                    </label>
+                    <select name="usuario_id" class="form-select form-select-sm">
+                        <option value="">Todos</option>
+                        {% for u in usuarios %}
+                            <option value="{{ u.id }}" {% if usuario_id == u.id|stringformat:"s" %}selected{% endif %}>
+                                {{ u.nombre }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold text">
+                        <i class="bi bi-person me-1"></i> Cliente
+                    </label>
+                    <input type="text" name="cliente" class="form-control form-control-sm"
+                           value="{{ cliente_q }}" placeholder="Nombre o apellido...">
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text">&nbsp;</label>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">
+                        <i class="bi bi-search me-1"></i> Filtrar
+                    </button>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text-muted">&nbsp;</label>
+                    <a href="{% url 'reporte_pagos' %}" class="btn btn-outline-secondary btn-sm w-100">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i> Limpiar
+                    </a>
+                </div>
+
+            </form>
+        </div>
+    </div>
+
+    <!-- TABLA -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped mb-0" id="tablaPagos">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="py-3 px-3"># Venta</th>
+                            <th class="py-3">Fecha</th>
+                            <th class="py-3">Cliente</th>
+                            <th class="py-3">Método</th>
+                            <th class="py-3 text-end">Recibido</th>
+                            <th class="py-3 text-end">Aplicado</th>
+                            <th class="py-3 text-end">Vuelto</th>
+                            <th class="py-3">Referencia</th>
+                            <th class="py-3">Cajero</th>
+                            <th class="py-3">Sucursal</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in pagos %}
+                        <tr>
+                            <td class="fw-bold px-3">
+                                <a href="{% url 'ticket_cliente' p.venta.id %}" target="_blank"
+                                   class="text text-decoration-none">
+                                    <i class="bi bi-receipt me-1"></i>#{{ p.venta.id }}
+                                </a>
+                            </td>
+                            <td>
+                                <div class="d-flex flex-column">
+                                    <span class="fw-semibold small">{{ p.fecha_pago|date:"d/m/Y" }}</span>
+                                    <small class="text">{{ p.fecha_pago|date:"H:i" }}</small>
+                                </div>
+                            </td>
+                            <td class="small">
+                                {% if p.venta.cliente %}
+                                    <i class="bi bi-person-circle me-1 text-secondary"></i>
+                                    {{ p.venta.cliente.nombre }} {{ p.venta.cliente.apellido }}
+                                {% else %}
+                                    <span class="text">Consumidor final</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <span class="badge bg-primary bg-opacity-10 text">
+                                    <i class="bi bi-wallet2 me-1"></i>
+                                    {{ p.metodo_pago.nombre }}
+                                </span>
+                            </td>
+                            <td class="text-end small">Bs. {{ p.monto_recibido|floatformat:2|default:"0.00" }}</td>
+                            <td class="text-end fw-bold">Bs. {{ p.monto_aplicado|floatformat:2|default:"0.00" }}</td>
+                            <td class="text-end small text-success">Bs. {{ p.vuelto|floatformat:2|default:"0.00" }}</td>
+                            <td class="small">
+                                {% if p.referencia_pago %}
+                                    <span class="text">{{ p.referencia_pago|truncatechars:20 }}</span>
+                                {% else %}
+                                    <span class="text">—</span>
+                                {% endif %}
+                            </td>
+                            <td class="small">
+                                <i class="bi bi-person-badge me-1 text-secondary"></i>
+                                {{ p.venta.usuario.nombre }}
+                            </td>
+                            <td class="small">
+                                <i class="bi bi-building me-1 text-secondary"></i>
+                                {{ p.venta.sucursal.nombre }}
+                            </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="10" class="text-center py-5">
+                                <i class="bi bi-inbox text-muted display-6 d-block mb-3"></i>
+                                <h5 class="text">No hay pagos para estos filtros</h5>
+                                <p class="text small">Probá ajustando los filtros de búsqueda</p>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+document.getElementById('btnExportarExcel').addEventListener('click', function () {
+    const tabla = document.getElementById('tablaPagos');
+    let csv = [];
+    tabla.querySelectorAll('tr').forEach(fila => {
+        const cols = fila.querySelectorAll('th, td');
+        const filaCsv = Array.from(cols).map(col =>
+            `"${col.innerText.trim().replace(/"/g, '""')}"`
+        );
+        csv.push(filaCsv.join(','));
+    });
+    const blob = new Blob([csv.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `Pagos_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+});
+</script>
+{% endblock %}

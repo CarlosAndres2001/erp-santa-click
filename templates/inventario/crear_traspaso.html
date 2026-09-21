@@ -153,10 +153,10 @@
         <div>
             <h2 class="mb-1">
                 <i class="fas fa-exchange-alt me-2"></i>
-                Registro de Traspaso entre Sucursales
+                Registro de Traspaso
             </h2>
-            <p class="text-muted mb-0 small">
-                Mueve productos con stock de una sucursal a otra.
+            <p  class="form-label">
+                Mueve productos con stock entre sucursales o entre almacenes de la misma sucursal.
             </p>
         </div>
         <a href="{% url 'traspaso_list' %}" class="btn btn-secondary">
@@ -173,6 +173,7 @@
             <ol class="mb-0 mt-1">
                 <li>Elegí <strong>sucursal y almacén origen</strong> (de dónde salen los productos).</li>
                 <li>Elegí <strong>sucursal y almacén destino</strong> (a dónde llegan).</li>
+                <li>Podés mover entre <strong>sucursales diferentes</strong> o entre <strong>almacenes de la misma sucursal</strong>.</li>
                 <li>Escribí 2+ letras del producto, seleccionalo de la lista.</li>
                 <li>Solo aparecen productos que <strong>manejan stock</strong> y tienen cantidad disponible.</li>
                 <li>La cantidad <strong>no puede superar el stock disponible</strong>.</li>
@@ -216,6 +217,7 @@
                     <div class="col-md-6">
                         <label class="form-label fw-semibold text-success">
                             <i class="fas fa-arrow-down me-1"></i> Sucursal destino
+                            <small class="text fw-normal ms-1">(puede ser la misma)</small>
                         </label>
                         <select name="sucursal_destino" id="sel_sucursal_destino" class="form-select" required>
                             <option value="">Seleccionar...</option>
@@ -563,12 +565,12 @@ document.getElementById('formTraspaso').addEventListener('submit', function (e) 
         return;
     }
 
-    if (sucursalOrigen === sucursalDestino) {
+    // ✅ Validar que no sea el MISMO almacén
+    if (almacenOrigen === almacenDestino) {
         e.preventDefault();
-        alert('⚠️ La sucursal origen y destino no pueden ser la misma.');
+        alert('⚠️ El almacén origen y destino no pueden ser el mismo.');
         return;
     }
-
     const filas = document.querySelectorAll('#tbody_lineas tr');
     if (filas.length === 0) {
         e.preventDefault();

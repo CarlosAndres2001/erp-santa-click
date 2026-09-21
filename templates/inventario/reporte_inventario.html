@@ -1,0 +1,262 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+<div class="container-fluid px-4">
+
+    <!-- ENCABEZADO -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <h2 class="mb-0">
+            <i class="bi bi-clipboard-data text-primary me-2"></i>Reporte de Inventario
+        </h2>
+        <div class="d-flex flex-wrap gap-2">
+            <span class="badge bg-primary bg-opacity-10 text-primary p-2">
+                <i class="bi bi-calendar3 me-1"></i> {{ fecha_actual|date:"d/m/Y" }}
+            </span>
+            <button id="btnExportarExcel" class="btn btn-success shadow-sm">
+                <i class="bi bi-file-earmark-excel me-1"></i> Exportar Excel
+            </button>
+        </div>
+    </div>
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="alert alert-{{ message.tags }} alert-dismissible fade show shadow-sm">
+                {{ message }}
+                <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <!-- KPI CARDS -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-3 col-sm-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="bg-primary bg-opacity-10 rounded-3 p-3 me-3">
+                        <i class="bi bi-boxes text-primary fs-3"></i>
+                    </div>
+                    <div>
+                        <h6 class="text mb-0 small text-uppercase">Items con Stock</h6>
+                        <h3 class="mb-0 fw-bold">{{ total_items }}</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="bg-info bg-opacity-10 rounded-3 p-3 me-3">
+                        <i class="bi bi-123 text-info fs-3"></i>
+                    </div>
+                    <div>
+                        <h6 class="text mb-0 small text-uppercase">Cantidad Total</h6>
+                        <h3 class="mb-0 fw-bold">{{ cantidad_total|floatformat:0 }}</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="bg-success bg-opacity-10 rounded-3 p-3 me-3">
+                        <i class="bi bi-cash-stack text-success fs-3"></i>
+                    </div>
+                    <div>
+                        <h6 class="text mb-0 small text-uppercase">Valor Totalizado</h6>
+                        <h3 class="mb-0 fw-bold">Bs. {{ valor_total|floatformat:2|default:"0.00" }}</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-3 col-sm-6">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body d-flex align-items-center">
+                    <div class="bg-warning bg-opacity-10 rounded-3 p-3 me-3">
+                        <i class="bi bi-exclamation-triangle text-warning fs-3"></i>
+                    </div>
+                    <div>
+                        <h6 class="text mb-0 small text-uppercase">Stock Bajo</h6>
+                        <h3 class="mb-0 fw-bold">{{ stock_bajo }}</h3>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- FILTROS -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header bg-white py-3 border-0">
+            <div class="d-flex align-items-center">
+                <i class="bi bi-funnel-fill text-primary me-2"></i>
+                <h5 class="mb-0 fw-bold text">Filtros de Búsqueda</h5>
+                <span class="badge bg-secondary ms-2">{{ stocks|length }} resultados</span>
+            </div>
+        </div>
+        <div class="card-body">
+            <form method="get" class="row g-3">
+
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold text">
+                        <i class="bi bi-box-seam me-1"></i> Almacén
+                    </label>
+                    <select name="almacen_id" class="form-select form-select-sm">
+                        <option value="">Todos los almacenes</option>
+                        {% regroup almacenes by sucursal as sucursales_group %}
+                        {% for grupo in sucursales_group %}
+                            <optgroup label="{{ grupo.grouper.nombre }}">
+                                {% for a in grupo.list %}
+                                    <option value="{{ a.id }}" {% if almacen_id == a.id|stringformat:"s" %}selected{% endif %}>
+                                        {{ a.nombre }}
+                                    </option>
+                                {% endfor %}
+                            </optgroup>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text">
+                        <i class="bi bi-tag me-1"></i> Categoría
+                    </label>
+                    <select name="categoria_id" class="form-select form-select-sm">
+                        <option value="">Todas</option>
+                        {% for c in categorias %}
+                            <option value="{{ c.id }}" {% if categoria_id == c.id|stringformat:"s" %}selected{% endif %}>
+                                {{ c.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="col-md-3">
+                    <label class="form-label small fw-bold text">
+                        <i class="bi bi-search me-1"></i> Buscar
+                    </label>
+                    <input type="text" name="q" class="form-control form-control-sm"
+                           value="{{ busqueda }}" placeholder="Nombre, SKU, variante...">
+                </div>
+
+                <div class="col-md-3 d-flex align-items-end">
+                    <div class="form-check me-3">
+                        <input class="form-check-input" type="checkbox" name="mostrar_sin_stock"
+                               id="mostrar_sin_stock" {% if mostrar_sin_stock %}checked{% endif %}>
+                        <label class="form-check-label small" for="mostrar_sin_stock">
+                            Mostrar sin stock
+                        </label>
+                    </div>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text">&nbsp;</label>
+                    <button type="submit" class="btn btn-primary btn-sm w-100">
+                        <i class="bi bi-search me-1"></i> Filtrar
+                    </button>
+                </div>
+
+                <div class="col-md-2">
+                    <label class="form-label small fw-bold text-muted">&nbsp;</label>
+                    <a href="{% url 'reporte_inventario' %}" class="btn btn-outline-secondary btn-sm w-100">
+                        <i class="bi bi-arrow-counterclockwise me-1"></i> Limpiar
+                    </a>
+                </div>
+
+            </form>
+        </div>
+    </div>
+
+    <!-- TABLA -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover table-striped mb-0" id="tablaInventario">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="py-3 px-3">SKU</th>
+                            <th class="py-3">Producto</th>
+                            <th class="py-3">Categoría</th>
+                            <th class="py-3">Sucursal</th>
+                            <th class="py-3">Almacén</th>
+                            <th class="py-3 text-end">Cantidad</th>
+                            <th class="py-3 text-end">CPP</th>
+                            <th class="py-3 text-end">Valor Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for s in stocks %}
+                        <tr>
+                            <td class="px-3">
+                                <span class="font-monospace small text-primary fw-semibold">{{ s.producto_variante.sku }}</span>
+                            </td>
+                            <td>
+                                <div class="fw-semibold small">{{ s.producto_variante.producto.nombre }}</div>
+                                {% if s.producto_variante.nombre_variante != 'Único' %}
+                                    <small class="text-muted">{{ s.producto_variante.nombre_variante }}</small>
+                                {% endif %}
+                            </td>
+                            <td>
+                                {% if s.producto_variante.producto.category %}
+                                    <span class="badge bg-light text-dark">
+                                        {{ s.producto_variante.producto.category.name }}
+                                    </span>
+                                {% else %}
+                                    <span class="text-muted small">—</span>
+                                {% endif %}
+                            </td>
+                            <td class="small">{{ s.almacen.sucursal.nombre }}</td>
+                            <td class="small">{{ s.almacen.nombre }}</td>
+                            <td class="text-end">
+                                {% if s.cantidad_actual <= 0 %}
+                                    <span class="badge bg-secondary bg-opacity-10 text-secondary">
+                                        {{ s.cantidad_actual|floatformat:2 }}
+                                    </span>
+                                {% elif s.cantidad_actual < 5 %}
+                                    <span class="badge bg-warning bg-opacity-10 text-warning">
+                                        <i class="bi bi-exclamation-triangle me-1"></i>
+                                        {{ s.cantidad_actual|floatformat:2 }}
+                                    </span>
+                                {% else %}
+                                    <span class="badge bg-success bg-opacity-10 text-success">
+                                        {{ s.cantidad_actual|floatformat:2 }}
+                                    </span>
+                                {% endif %}
+                            </td>
+                            <td class="text-end small">Bs. {{ s.costo_unitario_promedio|floatformat:2 }}</td>
+                            <td class="text-end fw-bold">Bs. {{ s.valor_total|floatformat:2 }}</td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="8" class="text-center py-5">
+                                <i class="bi bi-inbox text-muted display-6 d-block mb-3"></i>
+                                <h5 class="text-muted">No hay items con esos filtros</h5>
+                                <p class="text-muted small">Probá ajustar los filtros de búsqueda</p>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<script>
+document.getElementById('btnExportarExcel').addEventListener('click', function () {
+    const tabla = document.getElementById('tablaInventario');
+    let csv = [];
+    tabla.querySelectorAll('tr').forEach(fila => {
+        const cols = fila.querySelectorAll('th, td');
+        const filaCsv = Array.from(cols).map(col =>
+            `"${col.innerText.trim().replace(/"/g, '""')}"`
+        );
+        csv.push(filaCsv.join(','));
+    });
+    const blob = new Blob([csv.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = `Inventario_${new Date().toISOString().slice(0, 10)}.csv`;
+    link.click();
+});
+</script>
+{% endblock %}

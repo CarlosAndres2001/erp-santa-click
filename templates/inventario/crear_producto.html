@@ -180,6 +180,54 @@
                                     <label class="form-check-label" for="maneja_stock_base">Este producto maneja stock</label>
                                 </div>
                             </div>
+                            <!-- ✅ NUEVOS CAMPOS -->
+                            <div class="col-md-6">
+                                <label class="form-label d-block">Opciones avanzadas</label>
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" name="es_favorito_base" id="es_favorito_base">
+                                    <label class="form-check-label" for="es_favorito_base">
+                                        ⭐ Producto favorito
+                                        <small class="text d-block" style="font-size:.7rem;">
+                                            Aparece primero en la pantalla de ventas
+                                        </small>
+                                    </label>
+                                </div>
+                                <div class="form-check form-switch mt-2">
+                                    <input class="form-check-input" type="checkbox" name="es_materia_prima_base" id="es_materia_prima_base">
+                                    <label class="form-check-label" for="es_materia_prima_base">
+                                        🌾 Es materia prima
+                                        <small class="text d-block" style="font-size:.7rem;">
+                                            Se puede usar en recetas de otros productos
+                                        </small>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="col-12">
+                                <hr class="my-2">
+                                <p class="form-label d-block">
+                                    <i class="bi bi-globe"></i> Catálogo Web (opcional)
+                                </p>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" name="mostrar_en_catalogo_web_base" id="mostrar_en_catalogo_web_base">
+                                    <label class="form-check-label" for="mostrar_en_catalogo_web_base">
+                                        🌐 Mostrar en catálogo web
+                                    </label>
+                                </div>
+                                <div class="form-check form-switch mt-2">
+                                    <input class="form-check-input" type="checkbox" name="destacado_catalogo_base" id="destacado_catalogo_base">
+                                    <label class="form-check-label" for="destacado_catalogo_base">
+                                        ⭐ Destacar en catálogo web
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <label class="form-label">Descripción comercial (web)</label>
+                                <textarea class="form-control" name="descripcion_web_base" rows="3"
+                                        placeholder="Descripción larga para el catálogo web..."></textarea>
+                            </div>
                         </div>
                     </div>
 
@@ -268,6 +316,33 @@
                             <input type="checkbox" data-field="maneja_stock" class="form-check-input" checked>
                             <label class="form-check-label">Maneja stock</label>
                         </div>
+                    </div>
+                    <!-- ✅ NUEVOS CAMPOS -->
+                    <div class="col-md-6">
+                        <label class="form-label d-block small">Opciones avanzadas</label>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" data-field="es_favorito">
+                            <label class="form-check-label small">⭐ Favorito</label>
+                        </div>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" data-field="es_materia_prima">
+                            <label class="form-check-label small">🌾 Materia prima</label>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" data-field="mostrar_en_catalogo_web">
+                            <label class="form-check-label small">🌐 Mostrar en catálogo web</label>
+                        </div>
+                        <div class="form-check form-switch">
+                            <input class="form-check-input" type="checkbox" data-field="destacado_catalogo">
+                            <label class="form-check-label small">⭐ Destacar en catálogo web</label>
+                        </div>
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label small">Descripción web</label>
+                        <textarea class="form-control form-control-sm" data-field="descripcion_web" rows="2"
+                                placeholder="Descripción comercial..."></textarea>
                     </div>
                 </div>
             </div>

@@ -108,6 +108,17 @@
         border-color: #16a34a !important;
         box-shadow: 0 0 0 2px rgba(22, 163, 74, 0.12);
     }
+    .btn-agregar-linea:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+        border-color: var(--border);
+        color: var(--text-muted);
+    }
+    .btn-agregar-linea:disabled:hover {
+        border-color: var(--border);
+        color: var(--text-muted);
+        background: none;
+    }
 </style>
 
 <h2><i class="bi bi-cart-plus-fill"></i> Nueva Compra</h2>
@@ -198,14 +209,16 @@
                             <th class="col-num-input">Cantidad</th>
                             <th class="col-num-input">Precio</th>
                             <th class="col-num-input">Subtotal</th>
+                            <th class="col-num-input">Vencimiento</th>
                             <th class="col-del"></th>
                         </tr>
                     </thead>
                     <tbody id="tbody_lineas"></tbody>
                 </table>
             </div>
-            <button type="button" class="btn-agregar-linea" id="btnAgregarLinea">
-                <i class="bi bi-plus-lg"></i> Agregar producto
+            <button type="button" class="btn-agregar-linea" id="btnAgregarLinea" disabled>
+                <i class="fas fa-plus-lg"></i> Agregar producto
+                <small class="ms-1 text-muted" id="textoAyudaBoton">(seleccioná el producto primero)</small>
             </button>
         </div>
     </div>
@@ -238,6 +251,7 @@
         <td><input type="number" step="0.01" min="0.01" name="cantidad[]" class="form-control form-control-sm in-cantidad" value="1"></td>
         <td><input type="number" step="0.01" min="0" name="precio[]" class="form-control form-control-sm in-precio" value="0"></td>
         <td><input type="text" name="subtotal[]" class="form-control form-control-sm in-subtotal" value="0.00" readonly></td>
+        <td><input type="date" name="fecha_vencimiento[]" class="form-control form-control-sm in-vencimiento" title="Fecha de vencimiento (opcional)"></td>
         <td class="col-del"><button type="button" class="btn-eliminar-linea" onclick="eliminarLineaCompra(this)"><i class="bi bi-trash3"></i></button></td>
     </tr>
 </template>
@@ -348,6 +362,37 @@ function actualizarContadores() {
     const n = document.querySelectorAll('#tbody_lineas tr').length;
     document.getElementById('txt_lineas').textContent = n;
     document.getElementById('badge_lineas').textContent = n + (n === 1 ? ' línea' : ' líneas');
+
+    // ✅ VALIDACIÓN: habilitar/deshabilitar botón de agregar
+    actualizarBotonAgregar();
+}
+
+// ✅ NUEVA FUNCIÓN: actualizar estado del botón agregar
+function actualizarBotonAgregar() {
+    const btnAgregar = document.getElementById('btnAgregarLinea');
+    const textoAyuda = document.getElementById('textoAyudaBoton');
+    const filas = document.querySelectorAll('#tbody_lineas tr');
+
+    if (filas.length === 0) {
+        // Sin filas → habilitado
+        btnAgregar.disabled = false;
+        textoAyuda.textContent = '';
+        return;
+    }
+
+    // Verificar la última fila
+    const ultimaFila = filas[filas.length - 1];
+    const productoId = ultimaFila.querySelector('.in-producto-id')?.value;
+
+    if (productoId && productoId !== '') {
+        // Última fila tiene producto → habilitado
+        btnAgregar.disabled = false;
+        textoAyuda.textContent = '';
+    } else {
+        // Última fila sin producto → deshabilitado
+        btnAgregar.disabled = true;
+        textoAyuda.textContent = '(seleccioná el producto primero)';
+    }
 }
 
 function recalcularSubtotalFila(fila) {
@@ -396,7 +441,9 @@ function manejarBusquedaProducto(input) {
     fila.querySelector('.in-producto-id').value = '';
     fila.classList.remove('fila-valida');
     fila.classList.add('fila-invalida');
-
+    
+    actualizarBotonAgregar();
+    
     if (termino.length < 2) {
         dropdownProductos.classList.remove('show');
         return;
@@ -465,6 +512,7 @@ function seleccionarProducto(fila, item) {
         precioInput.value = item.costo;
     }
     recalcularTotalCompra();
+    actualizarBotonAgregar();
 }
 document.addEventListener('click', function (e) {
     if (!e.target.closest('.buscar-producto-input') && !e.target.closest('#dropdownProductos')) {

@@ -67,11 +67,44 @@
     pointer-events:none;user-select:none;letter-spacing:2px;
 }
 
-@media print{
-    .comprobante-toolbar,.no-imprimir{display:none !important}
-    .comprobante-paper{border:none;max-width:100%;padding:0}
-    body{background:#fff !important}
-    @page{margin:14mm}
+@media print {
+    /* Ocultar TODO excepto el comprobante */
+    body * {
+        visibility: hidden;
+    }
+    .comprobante-paper,
+    .comprobante-paper * {
+        visibility: visible;
+    }
+    .comprobante-paper {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        max-width: 100%;
+        border: none;
+        padding: 0;
+        margin: 0;
+        box-shadow: none;
+    }
+
+    /* Ocultar toolbar y otras cosas */
+    .comprobante-toolbar,
+    .no-imprimir,
+    .no-print {
+        display: none !important;
+    }
+
+    /* Fondo blanco */
+    body {
+        background: #fff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+    }
+
+    @page {
+        margin: 14mm;
+    }
 }
 </style>
 
@@ -127,6 +160,7 @@
                 <th class="num">Cant.</th>
                 <th class="num">Precio</th>
                 <th class="num">Desc.</th>
+                <th class="num">Vence</th>
                 <th class="num">Subtotal</th>
             </tr>
         </thead>
@@ -139,6 +173,13 @@
                 <td class="num">{{ d.cantidad }}</td>
                 <td class="num">{{ d.precio }}</td>
                 <td class="num">{{ d.descuento }}</td>
+                <td class="num">
+                    {% if d.fecha_vencimiento %}
+                        {{ d.fecha_vencimiento|date:"d/m/Y" }}
+                    {% else %}
+                        —
+                    {% endif %}
+                </td>
                 <td class="num">{{ d.subtotal }}</td>
             </tr>
             {% endif %}

@@ -149,6 +149,62 @@
                                     <label class="form-check-label" for="maneja_stock">Esta variante maneja stock</label>
                                 </div>
                             </div>
+                            <!-- ✅ NUEVOS CAMPOS -->
+                            <div class="col-md-6">
+                                <label class="form-label d-block small text fw-bold mb-2">
+                                    <i class="bi bi-tag-fill"></i> Opciones avanzadas
+                                </label>
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" name="es_favorito" id="es_favorito"
+                                        {% if variante.es_favorito %}checked{% endif %}>
+                                    <label class="form-check-label" for="es_favorito">
+                                        ⭐ Producto favorito
+                                        <small class="text d-block" style="font-size:.7rem;">
+                                            Aparece primero en la pantalla de ventas
+                                        </small>
+                                    </label>
+                                </div>
+                                <div class="form-check form-switch mt-2">
+                                    <input class="form-check-input" type="checkbox" name="es_materia_prima" id="es_materia_prima"
+                                        {% if variante.es_materia_prima %}checked{% endif %}>
+                                    <label class="form-check-label" for="es_materia_prima">
+                                        🌾 Es materia prima
+                                        <small class="text d-block" style="font-size:.7rem;">
+                                            Se puede usar en recetas de otros productos
+                                        </small>
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="col-12 mt-3">
+                                <hr class="my-2">
+                                <p class="form-label d-block small text fw-bold mb-2">
+                                    <i class="bi bi-globe"></i> Catálogo Web (opcional)
+                                </p>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="form-check form-switch">
+                                    <input class="form-check-input" type="checkbox" name="mostrar_en_catalogo_web" id="mostrar_en_catalogo_web"
+                                        {% if variante.mostrar_en_catalogo_web %}checked{% endif %}>
+                                    <label class="form-check-label" for="mostrar_en_catalogo_web">
+                                        🌐 Mostrar en catálogo web
+                                    </label>
+                                </div>
+                                <div class="form-check form-switch mt-2">
+                                    <input class="form-check-input" type="checkbox" name="destacado_catalogo" id="destacado_catalogo"
+                                        {% if variante.destacado_catalogo %}checked{% endif %}>
+                                    <label class="form-check-label" for="destacado_catalogo">
+                                        ⭐ Destacar en catálogo web
+                                    </label>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">Descripción comercial (web)</label>
+                                <textarea class="form-control" name="descripcion_web" rows="3"
+                                        placeholder="Descripción larga para el catálogo web...">{{ variante.descripcion_web|default:'' }}</textarea>
+                            </div>
                         </div>
                     </div>
 

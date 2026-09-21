@@ -1090,6 +1090,383 @@ def api_buscar_productos(request):
     except Exception as e:
         return JsonResponse({'error': str(e)}, status=500) 
 
+@login_required
+@permiso_requerido('reporte_inventario', 'ver')
+def reporte_inventario(request):
+    usuario = request.user
+    empresa = usuario.fk_empresa
+
+    # =========================================================
+    # FILTROS
+    # =========================================================
+    almacen_id = request.GET.get('almacen_id')
+    categoria_id = request.GET.get('categoria_id')
+    busqueda = request.GET.get('q', '').strip()
+    mostrar_sin_stock = request.GET.get('mostrar_sin_stock') == 'on'
+
+    # =========================================================
+    # QUERYSET BASE
+    # =========================================================
+    stocks = (
+        Stock.objects
+        .filter(
+            almacen__sucursal__fk_empresa=empresa,
+            almacen__is_active=True,
+            producto_variante__is_active=True,
+            producto_variante__producto__is_active=True,
+        )
+        .select_related(
+            'almacen',
+            'almacen__sucursal',
+            'producto_variante',
+            'producto_variante__producto',
+            'producto_variante__producto__category',
+        )
+    )
+
+    # =========================================================
+    # FILTROS
+    # =========================================================
+    if almacen_id and almacen_id.isdigit():
+        stocks = stocks.filter(almacen_id=almacen_id)
+
+    if categoria_id and categoria_id.isdigit():
+        stocks = stocks.filter(producto_variante__producto__category_id=categoria_id)
+
+    if busqueda:
+        stocks = stocks.filter(
+            Q(producto_variante__producto__nombre__icontains=busqueda) |
+            Q(producto_variante__nombre_variante__icontains=busqueda) |
+            Q(producto_variante__sku__icontains=busqueda)
+        )
+
+    # Por defecto: solo con stock
+    if not mostrar_sin_stock:
+        stocks = stocks.filter(cantidad_actual__gt=0)
+
+    stocks = stocks.order_by(
+        'almacen__sucursal__nombre',
+        'almacen__nombre',
+        'producto_variante__producto__nombre',
+        'producto_variante__nombre_variante',
+    )
+
+    # =========================================================
+    # KPIs
+    # =========================================================
+    resumen = stocks.aggregate(
+        total_items=Count('id'),
+        cantidad_total=DjangoSum('cantidad_actual'),
+        valor_total=DjangoSum('valor_total'),
+    )
+
+    total_items = resumen['total_items'] or 0
+    cantidad_total = resumen['cantidad_total'] or 0
+    valor_total = resumen['valor_total'] or 0
+
+    # Stock bajo (menos de 5 y mayor a 0)
+    stock_bajo = stocks.filter(cantidad_actual__gt=0, cantidad_actual__lt=5).count()
+
+    # Sin stock
+    sin_stock_count = Stock.objects.filter(
+        almacen__sucursal__fk_empresa=empresa,
+        almacen__is_active=True,
+        producto_variante__is_active=True,
+        cantidad_actual__lte=0,
+    ).count()
+
+    # =========================================================
+    # CONTEXT
+    # =========================================================
+    context = {
+        'stocks': stocks,
+        'almacenes': Almacen.objects.filter(is_active=True,sucursal__fk_empresa=empresa).select_related('sucursal').order_by('sucursal__nombre', 'nombre'),
+        'categorias': Category.objects.filter(is_active=True, fk_empresa=empresa),
+
+        'almacen_id': almacen_id or '',
+        'categoria_id': categoria_id or '',
+        'busqueda': busqueda,
+        'mostrar_sin_stock': mostrar_sin_stock,
+
+        'total_items': total_items,
+        'cantidad_total': cantidad_total,
+        'valor_total': valor_total,
+        'stock_bajo': stock_bajo,
+        'sin_stock_count': sin_stock_count,
+
+        'fecha_actual': timezone.now(),
+        'titulo': 'Reporte de Inventario',
+    }
+    return render(request, 'inventario/reporte_inventario.html', context)
+
+from django.utils import timezone
+from datetime import datetime, timedelta
+from django.db.models import Sum as DjangoSum, Count, Q
+
+
+@login_required
+@permiso_requerido('reporte_pagos', 'ver')
+def reporte_pagos(request):
+    usuario = request.user
+    empresa = usuario.fk_empresa
+
+    # =========================================================
+    # FILTROS
+    # =========================================================
+    fecha_desde = request.GET.get('fecha_desde')
+    fecha_hasta = request.GET.get('fecha_hasta')
+    metodo_id = request.GET.get('metodo_id')
+    sucursal_id = request.GET.get('sucursal_id')
+    canal_id = request.GET.get('canal_id')
+    usuario_id = request.GET.get('usuario_id')
+    cliente_q = request.GET.get('cliente', '').strip()
+
+    # =========================================================
+    # QUERYSET BASE
+    # =========================================================
+    pagos = (
+        PagoVenta.objects
+        .filter(
+            venta__sucursal__fk_empresa=empresa,
+            venta__is_active=True,  # ✅ Solo ventas activas
+        )
+        .select_related(
+            'venta',
+            'venta__cliente',
+            'venta__sucursal',
+            'venta__canal',
+            'venta__usuario',
+            'metodo_pago',
+        )
+        .order_by('-fecha_pago')
+    )
+
+    # =========================================================
+    # FILTRO DE FECHAS (si no mandan → HOY)
+    # =========================================================
+    if fecha_desde:
+        try:
+            pagos = pagos.filter(
+                fecha_pago__date__gte=datetime.strptime(fecha_desde, '%Y-%m-%d').date()
+            )
+        except ValueError:
+            pass
+    if fecha_hasta:
+        try:
+            pagos = pagos.filter(
+                fecha_pago__date__lte=datetime.strptime(fecha_hasta, '%Y-%m-%d').date()
+            )
+        except ValueError:
+            pass
+    if not fecha_desde and not fecha_hasta:
+        pagos = pagos.filter(fecha_pago__date=timezone.now().date())
+
+    # =========================================================
+    # OTROS FILTROS
+    # =========================================================
+    if metodo_id and metodo_id.isdigit():
+        pagos = pagos.filter(metodo_pago_id=metodo_id)
+    if sucursal_id and sucursal_id.isdigit():
+        pagos = pagos.filter(venta__sucursal_id=sucursal_id)
+    if canal_id and canal_id.isdigit():
+        pagos = pagos.filter(venta__canal_id=canal_id)
+    if usuario_id and usuario_id.isdigit():
+        pagos = pagos.filter(venta__usuario_id=usuario_id)
+    if cliente_q:
+        pagos = pagos.filter(
+            Q(venta__cliente__nombre__icontains=cliente_q) |
+            Q(venta__cliente__apellido__icontains=cliente_q)
+        )
+
+    # =========================================================
+    # KPIs
+    # =========================================================
+    resumen = pagos.aggregate(
+        total_cobrado=DjangoSum('monto_aplicado'),
+        total_recibido=DjangoSum('monto_recibido'),
+        cantidad=Count('id'),
+    )
+    total_cobrado = resumen['total_cobrado'] or 0
+    total_recibido = resumen['total_recibido'] or 0
+    cantidad = resumen['cantidad'] or 0
+
+    # Ticket promedio por pago
+    ticket_promedio = total_cobrado / cantidad if cantidad > 0 else 0
+
+    # Desglose por método de pago
+    desglose_metodos = (
+        pagos
+        .values('metodo_pago__id', 'metodo_pago__nombre')
+        .annotate(
+            total=DjangoSum('monto_aplicado'),
+            cantidad=Count('id'),
+        )
+        .order_by('-total')
+    )
+
+    # =========================================================
+    # CONTEXT
+    # =========================================================
+    context = {
+        'pagos': pagos,
+
+        # Para los filtros
+        'metodos_pago': MetodoPago.objects.filter(empresa=empresa, estado=True),
+        'sucursales': Sucursal.objects.filter(estado=True, fk_empresa=empresa),
+        'canales': CanalVenta.objects.filter(is_active=True, fk_empresa=empresa),
+        'usuarios': Usuario.objects.filter(is_active=True, sucursal__fk_empresa=empresa),
+
+        'fecha_desde': fecha_desde or '',
+        'fecha_hasta': fecha_hasta or '',
+        'metodo_id': metodo_id or '',
+        'sucursal_id': sucursal_id or '',
+        'canal_id': canal_id or '',
+        'usuario_id': usuario_id or '',
+        'cliente_q': cliente_q,
+
+        # KPIs
+        'total_cobrado': total_cobrado,
+        'total_recibido': total_recibido,
+        'cantidad': cantidad,
+        'ticket_promedio': ticket_promedio,
+        'desglose_metodos': desglose_metodos,
+
+        'mostrando_hoy': not fecha_desde and not fecha_hasta,
+        'fecha_actual': timezone.now(),
+        'titulo': 'Reporte de Pagos',
+    }
+    return render(request, 'ventas/reporte_pagos.html', context)
+
+@login_required
+@permiso_requerido('reporte_vencimientos', 'ver')
+def reporte_vencimientos(request):
+    usuario = request.user
+    empresa = usuario.fk_empresa
+    hoy = timezone.now().date()
+
+    # =========================================================
+    # FILTROS
+    # =========================================================
+    fecha_desde = request.GET.get('fecha_desde')
+    fecha_hasta = request.GET.get('fecha_hasta')
+    estado = request.GET.get('estado', '')  # vencidos / por_vencer / todos
+    sucursal_id = request.GET.get('sucursal_id')
+    almacen_id = request.GET.get('almacen_id')
+    categoria_id = request.GET.get('categoria_id')
+    busqueda = request.GET.get('q', '').strip()
+
+
+    # Rango por defecto: vencidos (30 días atrás) hasta por vencer (60 días adelante)
+    if not fecha_desde and not fecha_hasta:
+        fecha_desde_val = hoy - timedelta(days=30)   # vencidos últimos 30 días
+        fecha_hasta_val = hoy + timedelta(days=60)   # por vencer próximos 60 días
+    else:
+        try:
+            fecha_desde_val = datetime.strptime(fecha_desde, '%Y-%m-%d').date() if fecha_desde else hoy - timedelta(days=30)
+            fecha_hasta_val = datetime.strptime(fecha_hasta, '%Y-%m-%d').date() if fecha_hasta else hoy + timedelta(days=60)
+        except ValueError:
+            fecha_desde_val = hoy - timedelta(days=30)
+            fecha_hasta_val = hoy + timedelta(days=60)
+
+    # =========================================================
+    # QUERYSET BASE
+    # =========================================================
+    detalles = (
+        DetalleCompra.objects
+        .filter(
+            compra__sucursal__fk_empresa=empresa,
+            compra__is_active=True,       # ✅ Solo compras activas
+            is_active=True,
+            fecha_vencimiento__isnull=False,
+            fecha_vencimiento__gte=fecha_desde_val,
+            fecha_vencimiento__lte=fecha_hasta_val,
+        )
+        .select_related(
+            'compra',
+            'compra__proveedor',
+            'compra__sucursal',
+            'compra__almacen',
+            'producto_variante',
+            'producto_variante__producto',
+            'producto_variante__producto__category',
+        )
+        .order_by('fecha_vencimiento')
+    )
+
+    # =========================================================
+    # FILTRO DE ESTADO
+    # =========================================================
+    if estado == 'vencidos':
+        detalles = detalles.filter(fecha_vencimiento__lt=hoy)
+    elif estado == 'por_vencer':
+        detalles = detalles.filter(fecha_vencimiento__gte=hoy)
+
+    # =========================================================
+    # OTROS FILTROS
+    # =========================================================
+    if sucursal_id and sucursal_id.isdigit():
+        detalles = detalles.filter(compra__sucursal_id=sucursal_id)
+    if almacen_id and almacen_id.isdigit():
+        detalles = detalles.filter(compra__almacen_id=almacen_id)
+    if categoria_id and categoria_id.isdigit():
+        detalles = detalles.filter(producto_variante__producto__category_id=categoria_id)
+    if busqueda:
+        detalles = detalles.filter(
+            Q(producto_variante__producto__nombre__icontains=busqueda) |
+            Q(producto_variante__nombre_variante__icontains=busqueda) |
+            Q(producto_variante__sku__icontains=busqueda)
+        )
+
+    # =========================================================
+    # AGRUPAR POR PRODUCTO (por si hay varios lotes del mismo)
+    # =========================================================
+    # Convertimos a lista y calculamos días restantes por línea
+    detalles_list = list(detalles)
+    for d in detalles_list:
+        if d.fecha_vencimiento:
+            d.dias_restantes = (d.fecha_vencimiento - hoy).days
+        else:
+            d.dias_restantes = None
+
+    # =========================================================
+    # KPIs
+    # =========================================================
+    total_lotes = len(detalles_list)
+    vencidos = sum(1 for d in detalles_list if d.dias_restantes is not None and d.dias_restantes < 0)
+    proximos_7 = sum(1 for d in detalles_list if d.dias_restantes is not None and 0 <= d.dias_restantes <= 7)
+    proximos_30 = sum(1 for d in detalles_list if d.dias_restantes is not None and 0 <= d.dias_restantes <= 30)
+
+    # =========================================================
+    # CONTEXT
+    # =========================================================
+    context = {
+        'detalles': detalles_list,
+
+        'sucursales': Sucursal.objects.filter(estado=True, fk_empresa=empresa),
+        'almacenes': Almacen.objects.filter(
+            is_active=True,
+            sucursal__fk_empresa=empresa
+        ).select_related('sucursal').order_by('sucursal__nombre', 'nombre'),
+        'categorias': Category.objects.filter(is_active=True, fk_empresa=empresa),
+
+        'fecha_desde': fecha_desde_val.strftime('%Y-%m-%d'),
+        'fecha_hasta': fecha_hasta_val.strftime('%Y-%m-%d'),
+        'estado': estado,
+        'sucursal_id': sucursal_id or '',
+        'almacen_id': almacen_id or '',
+        'categoria_id': categoria_id or '',
+        'busqueda': busqueda,
+
+        'total_lotes': total_lotes,
+        'vencidos': vencidos,
+        'proximos_7': proximos_7,
+        'proximos_30': proximos_30,
+
+        'hoy': hoy,
+        'fecha_actual': timezone.now(),
+        'titulo': 'Reporte de Vencimientos',
+    }
+    return render(request, 'inventario/reporte_vencimientos.html', context)
 # ====================================================
 #  PRODUCTO INSUMOS
 # ====================================================
@@ -1350,6 +1727,11 @@ def crear_variantes_desde_form(producto, post, files, prefix='variante'):
             maneja_stock=post.get(f'{prefix}_maneja_stock_{i}') == 'on',
             foto=archivo_foto,
             foto_url=url_foto,
+            es_favorito=post.get(f'{prefix}_es_favorito_{i}') == 'on',
+            es_materia_prima=post.get(f'{prefix}_es_materia_prima_{i}') == 'on',
+            mostrar_en_catalogo_web=post.get(f'{prefix}_mostrar_en_catalogo_web_{i}') == 'on',
+            destacado_catalogo=post.get(f'{prefix}_destacado_catalogo_{i}') == 'on',
+            descripcion_web=post.get(f'{prefix}_descripcion_web_{i}', '').strip() or None,
         )
         creadas.append(variante)
     return creadas
@@ -1560,6 +1942,11 @@ def crear_producto_terminado(request):
                         maneja_stock=request.POST.get('maneja_stock_base') == 'on',
                         foto=archivo_foto,
                         foto_url=url_foto,
+                        es_favorito=request.POST.get('es_favorito_base') == 'on',
+                        es_materia_prima=request.POST.get('es_materia_prima_base') == 'on',
+                        mostrar_en_catalogo_web=request.POST.get('mostrar_en_catalogo_web_base') == 'on',
+                        destacado_catalogo=request.POST.get('destacado_catalogo_base') == 'on',
+                        descripcion_web=request.POST.get('descripcion_web_base', '').strip() or None,
                     )
 
                 messages.success(request, f'✅ Producto "{nombre}" creado correctamente.')
@@ -1628,7 +2015,12 @@ def producto_variante_edit(request, variante_id):
                 variante.precio_referencial = safe_decimal(request.POST.get('precio'))
                 variante.costo = safe_decimal(request.POST.get('costo'))
                 variante.maneja_stock = request.POST.get('maneja_stock') == 'on'
-
+                variante.es_favorito = request.POST.get('es_favorito') == 'on'
+                variante.es_materia_prima = request.POST.get('es_materia_prima') == 'on'
+                variante.mostrar_en_catalogo_web = request.POST.get('mostrar_en_catalogo_web') == 'on'
+                variante.destacado_catalogo = request.POST.get('destacado_catalogo') == 'on'
+                variante.descripcion_web = request.POST.get('descripcion_web', '').strip() or None
+                
                 archivo_foto, url_foto = resolver_foto_archivo_o_url(
                     request.POST, request.FILES, 'foto', 'foto_url'
                 )
@@ -3673,21 +4065,29 @@ def crear_compra(request):
                 cantidades = request.POST.getlist('cantidad[]')
                 precios = request.POST.getlist('precio[]')
                 subtotales = request.POST.getlist('subtotal[]')
+                fechas_vencimiento = request.POST.getlist('fecha_vencimiento[]') 
 
-                for p_id, cant, precio, sub in zip(productos, cantidades, precios, subtotales):
+                for idx, (p_id, cant, precio, sub) in enumerate(zip(productos, cantidades, precios, subtotales)):
                     if not p_id:
                         continue
 
                     cantidad = safe_decimal(cant)
                     precio_unitario = safe_decimal(precio)
-
+                    # ✅ NUEVA LÓGICA: leer fecha de vencimiento
+                    fecha_venc = None
+                    if idx < len(fechas_vencimiento) and fechas_vencimiento[idx]:
+                        try:
+                            fecha_venc = datetime.strptime(fechas_vencimiento[idx], '%Y-%m-%d').date()
+                        except ValueError:
+                            fecha_venc = None
                     # producto_variante_id, NO producto_id -> DetalleCompra.producto ya no existe
                     detalle = DetalleCompra.objects.create(
                         compra=compra,
                         producto_variante_id=p_id,
                         cantidad=cantidad,
                         precio=precio_unitario,
-                        subtotal=safe_decimal(sub)
+                        subtotal=safe_decimal(sub),
+                        fecha_vencimiento=fecha_venc,
                     )
 
                     # 🔹 Kardex (mismo criterio que crear_venta: cantidad positiva,
@@ -4664,7 +5064,11 @@ def crear_venta(request):
         is_active=True,
         producto__fk_empresa=sucursal.fk_empresa,
         producto__visible_venta=True
-    ).select_related('producto', 'producto__category')
+    ).select_related('producto', 'producto__category').order_by(
+        '-es_favorito',  # ✅ Favoritos primero
+        'producto__nombre',  # Luego por nombre
+        'nombre_variante'
+    )
 
     if modo_variantes == 'todas':
         # Modo actual: todas las variantes como productos individuales
@@ -4685,10 +5089,21 @@ def crear_venta(request):
                     'variantes': [],
                     'precio_desde': None,
                     'precio_hasta': None,
+                    'tiene_favorito': False, 
                 }
             productos_dict[pid]['variantes'].append(v)
-
-        productos_agrupados = list(productos_dict.values())
+            
+            if v.es_favorito:
+                productos_dict[pid]['tiene_favorito'] = True
+                
+        #productos_agrupados = list(productos_dict.values())
+        productos_agrupados = sorted(
+            productos_dict.values(),
+            key=lambda g: (
+                not g['tiene_favorito'],  # False va antes que True → favoritos primero
+                g['producto'].nombre.lower()
+            )
+        )
     # ================================================================
     # PACKS
     # ================================================================
@@ -6248,11 +6663,11 @@ def traspaso_create(request):
                 # Validaciones básicas
                 if not sucursal_origen_id or not sucursal_destino_id:
                     raise ValueError("Debes seleccionar sucursal origen y destino.")
-                if sucursal_origen_id == sucursal_destino_id:
-                    raise ValueError("La sucursal origen y destino no pueden ser la misma.")
+                
                 if not almacen_origen_id or not almacen_destino_id:
                     raise ValueError("Debes seleccionar almacén origen y destino.")
 
+                
                 # Validar que las sucursales sean de la empresa
                 sucursal_origen = Sucursal.objects.get(
                     id=sucursal_origen_id, fk_empresa=empresa, estado=True
@@ -6268,7 +6683,10 @@ def traspaso_create(request):
                 almacen_destino = Almacen.objects.get(
                     id=almacen_destino_id, sucursal=sucursal_destino, is_active=True
                 )
-
+                # ✅ Validar que no sea el MISMO almacén
+                if almacen_origen.id == almacen_destino.id:
+                    raise ValueError("El almacén origen y destino no pueden ser el mismo.")
+                
                 # Crear traspaso
                 traspaso = Traspaso.objects.create(
                     usuario=usuario,
