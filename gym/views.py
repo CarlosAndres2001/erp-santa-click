@@ -19,7 +19,7 @@ from django.core.paginator import Paginator
 from django.utils.dateparse import parse_date
 from django.conf import settings 
 from .models import (
-    Almacen, ArqueoCaja, ConfiguracionEmpresa, DetallePack, IngresoMonetario, Kardex, MetodoPago, Modulo, MovimientoCaja, PagoVenta, PermisoRol, ProductoVariante, Rol, PlanEmpresa, Empresa, Sucursal, TipoProducto, Usuario, CanalVenta, UnidadMedida, Category,
+    Almacen, ArqueoCaja, ComboSlot, ComboSlotOpcion, ConfiguracionEmpresa, DetallePack, IngresoMonetario, Kardex, MetodoPago, Modulo, MovimientoCaja, PagoVenta, PermisoRol, ProductoVariante, Rol, PlanEmpresa, Empresa, Sucursal, TipoProducto, Usuario, CanalVenta, UnidadMedida, Category,
     Producto, PrecioProducto, Stock, TipoIngreso, Ingreso, DetalleIngreso, Turno,
     Caja, CajaTurno, TipoEgreso, Egreso, DetalleEgreso, Proveedor, Compra, DetalleCompra,
     Venta, DetalleVenta, Traspaso, DetalleTraspaso, EgresoMonetario, Plan, Cliente,
@@ -641,7 +641,7 @@ def usuario_list(request):
     empresa = request.user.sucursal.fk_empresa
     usuarios = Usuario.objects.select_related('rol', 'sucursal').filter(sucursal__fk_empresa=empresa, is_active=True) .order_by('-created_at')
  
-    roles = Rol.objects.filter(estado=True)
+    roles = Rol.objects.filter(estado=True, fk_empresa=empresa)
     sucursales = Sucursal.objects.filter(fk_empresa=empresa, estado=True)
  
     return render(request, 'usuarios/lista_usuario.html', {
@@ -1199,11 +1199,6 @@ def reporte_inventario(request):
     }
     return render(request, 'inventario/reporte_inventario.html', context)
 
-from django.utils import timezone
-from datetime import datetime, timedelta
-from django.db.models import Sum as DjangoSum, Count, Q
-
-
 @login_required
 @permiso_requerido('reporte_pagos', 'ver')
 def reporte_pagos(request):
@@ -1467,6 +1462,7 @@ def reporte_vencimientos(request):
         'titulo': 'Reporte de Vencimientos',
     }
     return render(request, 'inventario/reporte_vencimientos.html', context)
+
 # ====================================================
 #  PRODUCTO INSUMOS
 # ====================================================
@@ -1934,7 +1930,7 @@ def crear_producto_terminado(request):
 
                     ProductoVariante.objects.create(
                         producto=producto,
-                        nombre_variante="Único",
+                        nombre_variante=".",
                         sku=sku,
                         codigo_barras=request.POST.get('codigo_barras_base') or None,
                         precio_referencial=safe_decimal(request.POST.get('precio_base')),
@@ -1963,8 +1959,7 @@ def crear_producto_terminado(request):
         'unidades_medida': UnidadMedida.objects.filter(is_active=True, fk_empresa=request.user.sucursal.fk_empresa),
         'categorias': Category.objects.filter(is_active=True, fk_empresa=request.user.sucursal.fk_empresa),
     })
-
-
+    
 @login_required
 @permiso_requerido('producto_list', 'editar')
 def producto_variante_edit(request, variante_id):
@@ -2086,225 +2081,538 @@ def producto_terminado_delete(request):
             messages.error(request, f'❌ Error al eliminar: {e}')
 
     return redirect('producto_list')
-# ============================================
-# API: OBTENER PRODUCTOS GENÉRICOS (EXACTO COMO PHP)
-# ============================================
-@login_required
-def obtener_productos_genericos(request):
-    """
-    EXACTO como en PHP:
-    SELECT DISTINCT p.id, p.nombre
-    FROM producto p
-    WHERE p.activo = 1
-    AND p.tiene_variantes = 1
-    AND EXISTS (SELECT 1 FROM producto_variante pv WHERE pv.fk_producto = p.id AND pv.activo = 1)
-    """
-    productos = Producto.objects.filter(
-        is_active=True,
-        # En PHP: p.tiene_variantes = 1
-        # En Django: filtramos por productos que tienen variantes
-    ).filter(
-        # EXISTS: que tengan al menos una variante activa
-        variantes__is_active=True
-    ).distinct().order_by('nombre')
-    
-    resultados = [{'id': p.id, 'nombre': p.nombre} for p in productos]
-    return JsonResponse({'productos': resultados})
-
 
 # ============================================
-# API: OBTENER PRODUCTOS DEFINIDOS (EXACTO COMO PHP)
+#  COMBOS
 # ============================================
 @login_required
-def obtener_productos_definidos(request):
-    """
-    EXACTO como en PHP:
-    SELECT pv.id AS producto_variante_id, p.id AS producto_id, CONCAT(...) AS nombre_completo
-    FROM producto_variante pv
-    INNER JOIN producto p ON p.id = pv.fk_producto
-    WHERE p.activo = 1 AND pv.activo = 1
-    """
-    variantes = ProductoVariante.objects.filter(
-        is_active=True,
-        producto__is_active=True
-    ).select_related('producto')
-    
+def buscar_variantes_pack(request):
+    termino = request.GET.get('q', '').strip()
+    page_number = request.GET.get('page', 1)
+    empresa = request.user.fk_empresa
+
+    variantes = (
+        ProductoVariante.objects
+        .filter(
+            is_active=True,
+            producto__is_active=True,
+            producto__fk_empresa=empresa,
+        )
+        .exclude(producto__fk_tipo_producto__codigo='COMBO-PACK')  # Excluir packs
+        .select_related('producto')
+        .order_by('producto__nombre', 'nombre_variante')
+    )
+
+    if termino:
+        variantes = variantes.filter(
+            Q(producto__nombre__icontains=termino) |
+            Q(nombre_variante__icontains=termino) |
+            Q(sku__icontains=termino)
+        )
+
+    paginator = Paginator(variantes, 20)
+    page = paginator.get_page(page_number)
+
     resultados = []
-    for v in variantes:
-        # Excluir packs (como en PHP: p.fk_tipo_producto = 1)
-        if v.producto.fk_tipo_producto and v.producto.fk_tipo_producto.codigo == 'COMBO-PACK':
-            continue
-        
-        # Construir nombre_completo como en PHP
-        nombre_completo = v.producto.nombre
-        if hasattr(v, 'fk_sabor') and v.fk_sabor:
-            nombre_completo += f" - {v.fk_sabor.nombre}"
-        elif hasattr(v, 'fk_color') and v.fk_color:
-            nombre_completo += f" - {v.fk_color.nombre}"
-        
+    for v in page:
         resultados.append({
-            'producto_variante_id': v.id,
-            'producto_id': v.producto.id,
-            'nombre_completo': nombre_completo,
-            'sku': v.sku
+            'id': v.id,
+            'texto': f"{v.producto.nombre} - {v.nombre_variante}",
+            'sku': v.sku,
+            'costo': str(v.costo),
+            'precio': str(v.precio_referencial),
         })
-    
-    return JsonResponse({'variantes': resultados})
+
+    return JsonResponse({
+        'resultados': resultados,
+        'total': paginator.count,
+        'paginas': paginator.num_pages,
+        'pagina_actual': page.number,
+    })
 
 
-# ============================================
-# LISTAR COMBOS
-# ============================================
 @login_required
+@permiso_requerido('lista_combos', 'ver')
 def lista_combos(request):
-    combos = Producto.objects.filter(
-        is_active=True,
-        fk_tipo_producto__codigo='COMBO-PACK'
-    ).select_related('category', 'unidad_medida').prefetch_related('variantes__padre_packs')
-    
+    empresa = request.user.fk_empresa
+
+    q = request.GET.get('q', '').strip()
+    categoria_id = request.GET.get('categoria', '').strip()
+    activo = request.GET.get('activo', '').strip()
+
+    productos = (
+        Producto.objects
+        .filter(
+            fk_empresa=empresa,
+            fk_tipo_producto__codigo='COMBO-PACK',
+        )
+        .select_related('category', 'unidad_medida')
+        .prefetch_related(
+            'variantes',
+            'variantes__slots',
+            'variantes__slots__opciones',
+        )
+        .order_by('-created_at')
+    )
+
+    if activo == '1':
+        productos = productos.filter(is_active=True)
+    elif activo == '0':
+        productos = productos.filter(is_active=False)
+    else:
+        productos = productos.filter(is_active=True)
+
+    if categoria_id:
+        productos = productos.filter(category_id=categoria_id)
+
+    if q:
+        productos = productos.filter(
+            Q(nombre__icontains=q) |
+            Q(variantes__sku__icontains=q) |
+            Q(variantes__codigo_barras__icontains=q)
+        ).distinct()
+
+    combos_list = []
+    for p in productos:
+        variante = p.variantes.filter(is_active=True).first()
+        if not variante:
+            continue
+
+        slots = list(variante.slots.filter(is_active=True).prefetch_related('opciones'))
+        slots_count = len(slots)
+        opciones_count = sum(s.opciones.filter(is_active=True).count() for s in slots)
+
+        combos_list.append({
+            'id': p.id,
+            'variante_id': variante.id,
+            'nombre': p.nombre,
+            'codigo': variante.sku,
+            'categoria': p.category,
+            'precio_venta': variante.precio_referencial,
+            'precio_costo': variante.costo,
+            'slots_count': slots_count,
+            'opciones_count': opciones_count,
+            'activo': p.is_active,
+        })
+
+    paginator = Paginator(combos_list, 20)
+    page_number = request.GET.get('page', 1)
+    combos = paginator.get_page(page_number)
+
     context = {
         'combos': combos,
-        'categorias': Category.objects.filter(is_active=True),
-        'unidades_medida': UnidadMedida.objects.filter(is_active=True),
+        'categorias': Category.objects.filter(is_active=True, fk_empresa=empresa),
+        'unidades_medida': UnidadMedida.objects.filter(is_active=True, fk_empresa=empresa),
+        'canales': CanalVenta.objects.filter(is_active=True, fk_empresa=empresa),
+        'fecha_actual': timezone.now(),
     }
     return render(request, 'inventario/lista_combos.html', context)
 
 
-# ============================================
-# CREAR PACK (EXACTO COMO PHP)
-# ============================================
+def _procesar_slots_post(request, variante):
+    slots_creados = 0
+    opciones_creadas = 0
+    i = 0
+    while True:
+        nombre_key = f'slot_{i}_nombre'
+        if nombre_key not in request.POST:
+            break
+
+        nombre = request.POST.get(nombre_key, '').strip()
+        if not nombre:
+            i += 1
+            continue
+
+        tipo = request.POST.get(f'slot_{i}_tipo', '').strip()
+        try:
+            cantidad = int(request.POST.get(f'slot_{i}_cantidad', '1') or 1)
+        except (ValueError, TypeError):
+            cantidad = 1
+        if cantidad <= 0:
+            cantidad = 1
+
+        try:
+            orden = int(request.POST.get(f'slot_{i}_orden', str(i)) or i)
+        except (ValueError, TypeError):
+            orden = i
+
+        slot = ComboSlot.objects.create(
+            combo=variante,
+            nombre=nombre,
+            tipo=tipo,
+            cantidad=cantidad,
+            orden=orden,
+            is_active=True,
+        )
+        slots_creados += 1
+
+        # Opciones del slot
+        j = 0
+        while True:
+            var_key = f'slot_{i}_opcion_{j}_variante_id'
+            if var_key not in request.POST:
+                break
+
+            variante_id = request.POST.get(var_key)
+            precio_extra = safe_decimal(
+                request.POST.get(f'slot_{i}_opcion_{j}_precio_extra', '0')
+            )
+
+            if variante_id:
+                # Validar que la variante exista y sea de la empresa
+                if ProductoVariante.objects.filter(
+                    id=variante_id,
+                    producto__fk_empresa=request.user.fk_empresa,
+                ).exists():
+                    ComboSlotOpcion.objects.create(
+                        slot=slot,
+                        variante_id=variante_id,
+                        precio_extra=precio_extra,
+                        is_active=True,
+                    )
+                    opciones_creadas += 1
+
+            j += 1
+
+        i += 1
+
+    return slots_creados, opciones_creadas
+
 @login_required
+@permiso_requerido('lista_combos', 'crear')
 def crear_combo(request):
-    if request.method != 'POST':
-        return redirect('lista_combos')
+    empresa = request.user.fk_empresa
+
+    if request.method == 'POST':
+        try:
+            with transaction.atomic():
+                # ========= 1. VALIDACIONES BÁSICAS =========
+                nombre = request.POST.get('nombre', '').strip()
+                if len(nombre) < 2:
+                    raise Exception('El nombre debe tener al menos 2 caracteres')
+
+                precio_venta = safe_decimal(request.POST.get('precio_venta', '0'))
+                if precio_venta <= 0:
+                    raise Exception('El precio de venta debe ser un número positivo')
+
+                precio_costo = safe_decimal(request.POST.get('precio_costo', '0'))
+                if precio_costo < 0:
+                    raise Exception('El precio de costo no puede ser negativo')
+
+                categoria_id = request.POST.get('categoria') or None
+                unidad_id = request.POST.get('unidad_medida') or None
+                if not unidad_id:
+                    raise Exception('Debes seleccionar una unidad de medida')
+
+                # ========= 2. CREAR PRODUCTO PACK =========
+                tipo_combo = TipoProducto.objects.get(codigo='COMBO-PACK')
+
+                producto = Producto.objects.create(
+                    nombre=nombre,
+                    descripcion=request.POST.get('descripcion', ''),
+                    fk_empresa=empresa,
+                    fk_tipo_producto=tipo_combo,
+                    unidad_medida_id=unidad_id,
+                    category_id=categoria_id,
+                    is_active=True,
+                    visible_venta=True,
+                    visible_compra=False,
+                )
+
+                # ========= 3. CREAR VARIANTE DEL PACK =========
+                codigo = request.POST.get('codigo', '').strip()
+                if not codigo:
+                    codigo = f"PACK-{producto.id}"
+
+                if ProductoVariante.objects.filter(sku=codigo).exists():
+                    raise Exception(f"El código '{codigo}' ya existe")
+
+                variante = ProductoVariante.objects.create(
+                    producto=producto,
+                    nombre_variante='Único',
+                    sku=codigo,
+                    codigo_barras=request.POST.get('codigo_barras', '') or None,
+                    precio_referencial=precio_venta,
+                    costo=precio_costo,
+                    maneja_stock=False,
+                    is_active=True,
+                )
+
+                # ========= 4. CREAR SLOTS + OPCIONES =========
+                slots_creados, opciones_creadas = _procesar_slots_post(request, variante)
+
+                if slots_creados == 0:
+                    raise Exception('El combo debe tener al menos un slot configurado')
+
+                # ========= 5. PRECIOS POR CANAL =========
+                i = 0
+                while True:
+                    canal_key = f'precio_{i}_canal'
+                    if canal_key not in request.POST:
+                        break
+
+                    canal_id = request.POST.get(canal_key)
+                    precio_lista = safe_decimal(request.POST.get(f'precio_{i}_valor', '0'))
+
+                    if canal_id and precio_lista > 0:
+                        PrecioProducto.objects.create(
+                            producto_variante=variante,
+                            sucursal=request.user.sucursal,
+                            canal_id=canal_id,
+                            fecha=timezone.now(),
+                            precio=precio_lista,
+                            activo=True,
+                        )
+
+                    i += 1
+
+                messages.success(
+                    request,
+                    f'✅ Combo "{nombre}" creado con {slots_creados} slot(s) y {opciones_creadas} opción(es).'
+                )
+                return redirect('lista_combos')
+
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            messages.error(request, f'❌ {e}')
+
+    context = {
+        'categorias': Category.objects.filter(is_active=True, fk_empresa=empresa),
+        'unidades_medida': UnidadMedida.objects.filter(is_active=True, fk_empresa=empresa),
+        'canales': CanalVenta.objects.filter(is_active=True, fk_empresa=empresa),
+        'titulo': 'Nuevo Combo / Pack',
+    }
+    return render(request, 'inventario/crear_combo.html', context)
+
+@login_required
+@permiso_requerido('lista_combos', 'editar')
+def editar_combo(request, combo_id):
+    empresa = request.user.fk_empresa
     
     try:
-        with transaction.atomic():
-            # ========= 1. VALIDACIONES =========
-            nombre = request.POST.get('nombre', '').strip()
-            if len(nombre) < 2:
-                messages.error(request, 'El nombre debe tener al menos 2 caracteres')
-                return redirect('lista_combos')
-            
-            precio_venta = Decimal(request.POST.get('precio_venta', '0'))
-            if precio_venta <= 0:
-                messages.error(request, 'El precio de venta debe ser un número positivo')
-                return redirect('lista_combos')
-            
-            precio_costo = Decimal(request.POST.get('precio_costo', '0'))
-            if precio_costo < 0:
-                messages.error(request, 'El precio de costo no puede ser negativo')
-                return redirect('lista_combos')
-            
-            # ========= 2. RECOLECTAR DETALLES =========
-            detalles = []
-            i = 0
-            while True:
-                tipo_key = f'detalle_{i}_tipo'
-                if tipo_key not in request.POST:
-                    break
-                
-                tipo = request.POST.get(tipo_key)
-                cantidad = Decimal(request.POST.get(f'detalle_{i}_cantidad', '1'))
-                precio_unitario = Decimal(request.POST.get(f'detalle_{i}_precio_unitario', '0'))
-                
-                if cantidad <= 0:
-                    raise Exception(f"Cantidad inválida en el detalle #{i+1}")
-                
-                if tipo == 'variante':
-                    # Producto DEFINIDO
-                    variante_id = request.POST.get(f'detalle_{i}_producto_variante_id')
-                    if variante_id:
-                        try:
-                            variante = ProductoVariante.objects.get(id=variante_id, is_active=True)
-                            detalles.append({
-                                'producto_variante_id': variante_id,
-                                'producto_item_id': None,
-                                'cantidad': cantidad,
-                                'precio_unitario': precio_unitario if precio_unitario > 0 else variante.costo
-                            })
-                        except ProductoVariante.DoesNotExist:
-                            raise Exception(f"La variante no existe en el detalle #{i+1}")
-                
-                elif tipo == 'item':
-                    # Producto GENÉRICO
-                    producto_id = request.POST.get(f'detalle_{i}_producto_item_id')
-                    if producto_id:
-                        try:
-                            producto = Producto.objects.get(id=producto_id, is_active=True)
-                            detalles.append({
-                                'producto_variante_id': None,
-                                'producto_item_id': producto_id,
-                                'cantidad': cantidad,
-                                'precio_unitario': precio_unitario
-                            })
-                        except Producto.DoesNotExist:
-                            raise Exception(f"El producto no existe en el detalle #{i+1}")
-                
-                i += 1
-            
-            if not detalles:
-                raise Exception("El pack debe tener al menos un producto")
-            
-            # ========= 3. CREAR PRODUCTO PACK =========
-            tipo_combo = TipoProducto.objects.get(codigo='COMBO-PACK')
-            
-            producto = Producto.objects.create(
-                nombre=nombre,
-                descripcion=request.POST.get('descripcion', ''),
-                fk_empresa=request.user.fk_empresa,
-                fk_tipo_producto=tipo_combo,
-                unidad_medida_id=request.POST.get('unidad_medida'),
-                category_id=request.POST.get('categoria') or None,
-                is_active=True
-            )
-            
-            # ========= 4. CREAR VARIANTE DEL PACK =========
-            codigo = request.POST.get('codigo', '').strip()
-            if not codigo:
-                codigo = generar_codigo_pack()
-            
-            if ProductoVariante.objects.filter(sku=codigo).exists():
-                raise Exception(f"El código '{codigo}' ya existe")
-            
-            variante = ProductoVariante.objects.create(
-                producto=producto,
-                nombre_variante='Única',
-                sku=codigo,
-                codigo_barras=request.POST.get('codigo_barras', ''),
-                precio_referencial=precio_venta,
-                costo=precio_costo,
-                maneja_stock=False,
-                is_active=True
-            )
-            
-            # ========= 5. CREAR DETALLES =========
-            for detalle in detalles:
-                DetallePack.objects.create(
-                    producto_padre=variante,
-                    producto_variante_id=detalle['producto_variante_id'],
-                    producto_id=detalle['producto_item_id'],
-                    cantidad=detalle['cantidad'],
-                    costo_unitario=detalle['precio_unitario']
+        producto = Producto.objects.get(
+            id=combo_id,
+            fk_empresa=empresa,
+            fk_tipo_producto__codigo='COMBO-PACK',
+        )
+        variante = producto.variantes.filter(is_active=True).first()
+
+        if not variante:
+            messages.error(request, 'Este combo no tiene variante asociada.')
+            return redirect('lista_combos')
+
+    except Producto.DoesNotExist:
+        messages.error(request, 'Combo no encontrado.')
+        return redirect('lista_combos')
+
+    if request.method == 'POST':
+        try:
+            with transaction.atomic():
+                # Actualizar datos del producto
+                producto.nombre = request.POST.get('nombre', '').strip()
+                producto.descripcion = request.POST.get('descripcion', '')
+                producto.unidad_medida_id = request.POST.get('unidad_medida')
+                producto.category_id = request.POST.get('categoria') or None
+                producto.save()
+
+                # Actualizar variante
+                codigo = request.POST.get('codigo', '').strip()
+                if codigo and codigo != variante.sku:
+                    if ProductoVariante.objects.filter(sku=codigo).exclude(id=variante.id).exists():
+                        raise Exception(f"El código '{codigo}' ya está en uso")
+                    variante.sku = codigo
+
+                variante.precio_referencial = safe_decimal(request.POST.get('precio_venta', '0'))
+                variante.costo = safe_decimal(request.POST.get('precio_costo', '0'))
+                variante.save()
+
+                # Borrar slots viejos (cascade borra opciones)
+                ComboSlot.objects.filter(combo=variante).delete()
+
+                # Crear slots + opciones nuevos
+                slots_creados, opciones_creadas = _procesar_slots_post(request, variante)
+
+                if slots_creados == 0:
+                    raise Exception('El combo debe tener al menos un slot configurado')
+
+                # Actualizar precios por canal
+                PrecioProducto.objects.filter(producto_variante=variante).delete()
+
+                i = 0
+                while True:
+                    canal_key = f'precio_{i}_canal'
+                    if canal_key not in request.POST:
+                        break
+
+                    canal_id = request.POST.get(canal_key)
+                    precio_lista = safe_decimal(request.POST.get(f'precio_{i}_valor', '0'))
+
+                    if canal_id and precio_lista > 0:
+                        PrecioProducto.objects.create(
+                            producto_variante=variante,
+                            sucursal=request.user.sucursal,
+                            canal_id=canal_id,
+                            fecha=timezone.now(),
+                            precio=precio_lista,
+                            activo=True,
+                        )
+                    i += 1
+
+                messages.success(
+                    request,
+                    f'✅ Combo "{producto.nombre}" actualizado ({slots_creados} slot(s), {opciones_creadas} opción(es)).'
                 )
-            
-            messages.success(request, f'¡Pack "{nombre}" creado exitosamente con {len(detalles)} productos!')
-            
+                return redirect('lista_combos')
+
+        except Exception as e:
+            import traceback
+            traceback.print_exc()
+            messages.error(request, f'❌ {e}')
+
+    # GET → preparar datos para el template
+    slots = (
+        ComboSlot.objects
+        .filter(combo=variante, is_active=True)
+        .prefetch_related('opciones__variante__producto')
+        .order_by('orden', 'id')
+    )
+
+    slots_json = []
+    for s in slots:
+        opciones = []
+        for o in s.opciones.filter(is_active=True):
+            opciones.append({
+                'variante_id': o.variante_id,
+                'nombre': str(o.variante),
+                'sku': o.variante.sku,
+                'precio_extra': float(o.precio_extra or 0),
+            })
+        slots_json.append({
+            'nombre': s.nombre,
+            'tipo': s.tipo,
+            'cantidad': s.cantidad,
+            'orden': s.orden,
+            'opciones': opciones,
+        })
+
+    precios_lista = PrecioProducto.objects.filter(
+        producto_variante=variante, activo=True
+    ).select_related('canal')
+
+    context = {
+        'producto': producto,
+        'variante': variante,
+        'slots': slots,
+        'slots_json': json.dumps(slots_json),
+        'precios_lista': precios_lista,
+        'categorias': Category.objects.filter(is_active=True, fk_empresa=empresa),
+        'unidades_medida': UnidadMedida.objects.filter(is_active=True, fk_empresa=empresa),
+        'canales': CanalVenta.objects.filter(is_active=True, fk_empresa=empresa),
+        'titulo': f'Editar: {producto.nombre}',
+    }
+    return render(request, 'inventario/editar_combo.html', context)
+
+@login_required
+@permiso_requerido('lista_combos', 'eliminar')
+def anular_combo(request):
+    if request.method != 'POST':
+        return redirect('lista_combos')
+
+    try:
+        combo_id = request.POST.get('id')
+        with transaction.atomic():
+            producto = Producto.objects.get(id=combo_id, fk_empresa=request.user.fk_empresa)
+            producto.is_active = False
+            producto.save()
+
+            producto.variantes.update(is_active=False)
+
+            messages.success(request, f'✅ Combo "{producto.nombre}" anulado correctamente.')
     except Exception as e:
-        messages.error(request, str(e))
-    
+        messages.error(request, f'❌ Error al anular: {e}')
+
     return redirect('lista_combos')
 
+@login_required
+def api_combo_slots(request, variante_id):
+    
+    empresa = request.user.fk_empresa
+    almacen_id = request.GET.get('almacen') or None
 
+    try:
+        variante = ProductoVariante.objects.get(
+            id=variante_id,
+            producto__fk_empresa=empresa,
+            producto__fk_tipo_producto__codigo='COMBO-PACK',
+        )
+    except ProductoVariante.DoesNotExist:
+        return JsonResponse({'ok': False, 'error': 'Combo no encontrado'}, status=404)
+
+    slots_qs = (
+        ComboSlot.objects
+        .filter(combo=variante, is_active=True)
+        .prefetch_related('opciones__variante__producto')
+        .order_by('orden', 'id')
+    )
+
+    # Stock por variante (si se pasa almacén)
+    stock_map = {}
+    if almacen_id:
+        for s in Stock.objects.filter(
+            almacen_id=almacen_id,
+            producto_variante__in=[
+                o.variante_id
+                for slot in slots_qs
+                for o in slot.opciones.all()
+            ],
+        ).values('producto_variante_id', 'cantidad_actual'):
+            stock_map[s['producto_variante_id']] = float(s['cantidad_actual'])
+
+    slots_data = []
+    for s in slots_qs:
+        opciones = []
+        for o in s.opciones.filter(is_active=True):
+            v = o.variante
+            opciones.append({
+                'variante_id': v.id,
+                'nombre': str(v),
+                'sku': v.sku,
+                'precio_extra': float(o.precio_extra or 0),
+                'maneja_stock': v.maneja_stock,
+                'stock': stock_map.get(v.id),  # None si no se pasó almacén
+                'foto': v.foto_display,
+            })
+        slots_data.append({
+            'slot_id': s.id,
+            'nombre': s.nombre,
+            'tipo': s.tipo,
+            'cantidad': s.cantidad,
+            'orden': s.orden,
+            'opciones': opciones,
+        })
+
+    return JsonResponse({
+        'ok': True,
+        'variante_id': variante.id,
+        'nombre': variante.producto.nombre,
+        'precio_referencial': str(variante.precio_referencial),
+        'slots': slots_data,
+    })
+
+@login_required
+def obtener_detalle_pack(request, variante_id):
+    """
+    Compatibilidad: devuelve el detalle del combo en formato antiguo.
+    Internamente usa ComboSlot.
+    """
+    return api_combo_slots(request, variante_id)
+    
 def generar_codigo_pack():
     prefix = "PACK-"
     ultimo = ProductoVariante.objects.filter(sku__startswith=prefix).order_by('-sku').first()
     numero = int(ultimo.sku.split('-')[1]) + 1 if ultimo else 1
     return f"{prefix}{str(numero).zfill(4)}"
-
-#=====================================================
-# IMPORTACION DE PRODUCTOS
-#=====================================================
 
 CAMPOS_EXCEL = [
     'nombre', 'sku', 'unidad_medida', 'categoria', 'costo',
@@ -2318,9 +2626,6 @@ def normalizar(valor):
 def _bool_desde_texto(valor):
     return normalizar(valor).lower() in ('1', 'si', 'sí', 'true', 'x')
 
-# ============================================================
-# PASO 1: subir Excel -> mostrar vista previa editable
-# ============================================================
 @login_required
 @permiso_requerido('producto_list', 'crear')
 def importar_productos_terminados(request):
@@ -2370,9 +2675,6 @@ def importar_productos_terminados(request):
  
     return render(request, 'inventario/producto_terminado_import.html', {'titulo': 'Importar Productos Terminados'})
  
-# ============================================================
-# PASO 2: confirmar -> guardar todo lo que quedó en la revisión
-# ============================================================
 @login_required
 @permiso_requerido('producto_list', 'crear')
 def importar_productos_terminados_confirmar(request):
@@ -4243,25 +4545,24 @@ def comprobante_compra(request, compra_id):
 
 @login_required
 def ticket_cliente(request, venta_id):
-    venta = get_object_or_404(Venta, pk=venta_id)
+    venta = get_object_or_404(Venta, pk=venta_id, sucursal=request.user.sucursal)
     sucursal = venta.sucursal
     empresa = sucursal.fk_empresa
     
     detalles = venta.detalles.filter(
         is_active=True, 
-        detalle_padre__isnull=True
+        detalle_padre__isnull=True,
     ).select_related('producto_variante', 'producto_padre').prefetch_related('componentes')
     
     subtotal = sum(d.subtotal for d in detalles)
     
     for detalle in detalles:
         if detalle.producto_padre:
-            detalle.componentes_list = detalle.componentes
+            detalle.componentes_list = list(detalle.componentes.all())
     
     pagos = venta.pagos.select_related('metodo_pago').all()
     totalfinal = venta.total + venta.costo_envio
-    #totalfinal = venta.total  # ✅ YA INCLUYE EL COSTO DE ENVÍO
-    
+        
     # ============================================================
     # ✅ CÁLCULOS CORRECTOS
     # ============================================================
@@ -4794,11 +5095,6 @@ def crear_venta(request):
 
                 # ====================================================
                 # MOVIMIENTO DE CAJA
-                #
-                # IMPORTANTE:
-                # Esta parte todavía la dejamos como está.
-                # Más adelante la reemplazaremos por movimientos
-                # asociados a CUENTAS cuando hagamos esa etapa.
                 # ====================================================
                 MovimientoCaja.objects.create(
                     caja_turno=caja_turno,
@@ -4811,10 +5107,6 @@ def crear_venta(request):
 
                 # ====================================================
                 # EGRESO DE CAJA POR COSTO DE ENVÍO
-                #
-                # También lo dejamos por ahora.
-                # Más adelante deberá convertirse en un movimiento
-                # de la CUENTA EFECTIVO.
                 # ====================================================
                 if costo_envio > 0:
                 
@@ -4854,9 +5146,7 @@ def crear_venta(request):
                         observaciones=f'Costo de envío para venta #{venta.id} - {direccion_entrega}',
                         usuario=usuario,
                         caja_turno=caja_turno,
-                        #sucursal=sucursal,
                         fecha=timezone.now(),
-                        # fecha=timezone.now()  # Si tu modelo tiene fecha automática
                     )
                     MovimientoCaja.objects.create(
                         caja_turno=caja_turno,
@@ -4894,18 +5184,28 @@ def crear_venta(request):
                         producto_variante = (ProductoVariante.objects.get(id=item_id, is_active=True))
 
                         # ----------------------------------------------
+                        # NOMBRE A GUARDAR
+                        # Si la variante es "Único" / "." / vacío → nombre del producto
+                        # Si tiene nombre real (Naranja, Talla M, etc.) → se respeta
+                        # ----------------------------------------------
+                        nombre_var = (producto_variante.nombre_variante or '').strip()
+                        if not nombre_var or nombre_var.lower() in ('.', 'único', 'unico', 'unica', 'única'):
+                            nombre_final = producto_variante.producto.nombre
+                        else:
+                            nombre_final = f"{producto_variante.producto.nombre} - {nombre_var}"
+
+                        # ----------------------------------------------
                         # DETALLE VENTA
                         # ----------------------------------------------
                         DetalleVenta.objects.create(
                             venta=venta,
                             producto_variante=producto_variante,
-                            nombre_producto=(nombre or producto_variante.nombre_variante),
+                            nombre_producto=nombre_final,
                             cantidad=cantidad,
                             precio=precio,
                             subtotal=subtotal,
                             descuento=descuento
                         )
-
                         # ----------------------------------------------
                         # KARDEX
                         # ----------------------------------------------
@@ -4952,13 +5252,18 @@ def crear_venta(request):
                     # ==================================================
                     elif tipo == 'pack':
 
-                        producto_padre = (
-                            Producto.objects.get(id=item_id,is_active=True))
+                        # item_id es la VARIANTE del combo
+                        pack_variante = ProductoVariante.objects.get(
+                            id=item_id,
+                            is_active=True,
+                            producto__fk_empresa=sucursal.fk_empresa,
+                        )
+                        producto_padre = pack_variante.producto
 
-                        pack_variante = (
-                            ProductoVariante.objects.filter(producto=producto_padre,is_active=True).first())
-
-                        DetalleVenta.objects.create(
+                        # ------------------------------------------
+                        # 1. LÍNEA PADRE (el combo, con precio)
+                        # ------------------------------------------
+                        detalle_padre = DetalleVenta.objects.create(
                             venta=venta,
                             producto_variante=pack_variante,
                             producto_padre=producto_padre,
@@ -4966,8 +5271,84 @@ def crear_venta(request):
                             cantidad=cantidad,
                             precio=precio,
                             subtotal=subtotal,
-                            descuento=descuento
+                            descuento=descuento,
+                            detalle_padre=None,
                         )
+
+                        # ------------------------------------------
+                        # 2. LÍNEAS HIJAS (componentes elegidos)
+                        # ------------------------------------------
+                        selecciones = item.get('selecciones', [])
+
+                        if not selecciones:
+                            raise ValueError(
+                                f'El combo "{nombre}" no tiene selecciones. '
+                                f'Volvé a agregarlo desde el POS.'
+                            )
+
+                        for sel in selecciones:
+                            variante_hija_id = sel.get('variante_id')
+                            if not variante_hija_id:
+                                continue
+
+                            try:
+                                variante_hija = ProductoVariante.objects.get(
+                                    id=variante_hija_id,
+                                    is_active=True,
+                                )
+                            except ProductoVariante.DoesNotExist:
+                                raise ValueError(
+                                    f'La variante {variante_hija_id} del combo no existe'
+                                )
+
+                            # Calcular nombre: si variante es "Único"/"." → solo producto; si no → producto + variante
+                            var_nombre_hija = (variante_hija.nombre_variante or '').strip()
+                            if not var_nombre_hija or var_nombre_hija.lower() in ('.', 'único', 'unico', 'unica', 'única'):
+                                nombre_hija_final = variante_hija.producto.nombre
+                            else:
+                                nombre_hija_final = f"{variante_hija.producto.nombre} - {var_nombre_hija}"
+
+                            # Línea hija (precio 0, subtotal 0)
+                            DetalleVenta.objects.create(
+                                venta=venta,
+                                producto_variante=variante_hija,
+                                producto_padre=variante_hija.producto,
+                                detalle_padre=detalle_padre,
+                                nombre_producto=nombre_hija_final,
+                                cantidad=cantidad,
+                                precio=0,
+                                subtotal=0,
+                                descuento=0,
+                            )
+                            # --------------------------------------
+                            # KARDEX + STOCK de la variante hija
+                            # --------------------------------------
+                            if variante_hija.maneja_stock:
+
+                                stock, _ = Stock.objects.get_or_create(
+                                    almacen=almacen,
+                                    producto_variante=variante_hija,
+                                    defaults={
+                                        'cantidad_actual': 0,
+                                        'costo_unitario_promedio': 0,
+                                        'valor_total': 0,
+                                        'cajas_actual': 0,
+                                        'peso_neto_total': 0,
+                                    }
+                                )
+                                stock.cantidad_actual -= cantidad
+                                stock.save()
+
+                                Kardex.objects.create(
+                                    producto_variante=variante_hija,
+                                    sucursal=sucursal,
+                                    almacen=almacen,
+                                    tipo_movimiento='salida_combo',
+                                    cantidad=cantidad,
+                                    precio_unitario=0,
+                                    total=0,
+                                    referencia=f'Venta #{venta.id} (Combo: {producto_padre.nombre})',
+                                )
 
                 # ====================================================
                 # GUARDAR PAGOS
@@ -5064,6 +5445,8 @@ def crear_venta(request):
         is_active=True,
         producto__fk_empresa=sucursal.fk_empresa,
         producto__visible_venta=True
+    ).exclude(
+        producto__fk_tipo_producto__codigo='COMBO-PACK'
     ).select_related('producto', 'producto__category').order_by(
         '-es_favorito',  # ✅ Favoritos primero
         'producto__nombre',  # Luego por nombre
@@ -5096,7 +5479,6 @@ def crear_venta(request):
             if v.es_favorito:
                 productos_dict[pid]['tiene_favorito'] = True
                 
-        #productos_agrupados = list(productos_dict.values())
         productos_agrupados = sorted(
             productos_dict.values(),
             key=lambda g: (
@@ -5109,25 +5491,28 @@ def crear_venta(request):
     # ================================================================
     packs_ids = list(
         set(
-            DetallePack.objects.filter(
-                producto_padre__producto__fk_empresa=(
-                    sucursal.fk_empresa
-                ),
-                producto_padre__producto__visible_venta=True
+            ComboSlot.objects.filter(
+                combo__producto__fk_empresa=sucursal.fk_empresa,
+                combo__producto__visible_venta=True,
+                is_active=True,
             ).values_list(
-                'producto_padre__producto_id',
+                'combo__producto_id',
                 flat=True
             ).distinct()
         )
     )
 
+    packs = []
     if packs_ids:
-
-        packs = Producto.objects.filter(id__in=packs_ids, is_active=True, visible_venta=True)
-
-    else:
-
-        packs = Producto.objects.none()
+        for producto in Producto.objects.filter(
+            id__in=packs_ids, is_active=True, visible_venta=True
+        ):
+            variante = ProductoVariante.objects.filter(
+                producto=producto, is_active=True
+            ).first()
+            if variante:
+                producto.variante = variante   # atributo dinámico para el template
+                packs.append(producto)
 
     # ================================================================
     # CANAL POR DEFECTO
@@ -5149,20 +5534,11 @@ def crear_venta(request):
     precio_pack = {}
 
     for pack in packs:
-
-        pack_variante = (
-            ProductoVariante.objects.filter(producto=pack,is_active=True).first())
-
-        if pack_variante:
-
-            precio_pack[pack.id] = float(
-                obtener_precio_producto(
-                    pack_variante,
-                    sucursal,
-                    canal_default))
-
+        if pack.variante:
+            precio_pack[pack.variante.id] = float(
+                obtener_precio_producto(pack.variante, sucursal, canal_default)
+            )
         else:
-
             precio_pack[pack.id] = 0.00
 
     # ================================================================

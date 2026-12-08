@@ -1,278 +1,362 @@
 {% extends 'base.html' %}
 {% load static %}
 
+{% block title %}Combos{% endblock %}
+
 {% block content %}
-<h2><i class="bi bi-boxes"></i> Combos / Packs</h2>
 
-<button class="btn btn-primary mb-3" data-bs-toggle="modal" data-bs-target="#createComboModal">
-    <i class="bi bi-plus-lg"></i> Nuevo Combo
-</button>
+<div class="container-fluid mt-4 px-4">
+    <!-- ENCABEZADO -->
+    <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+        <div>
+            <h2 class="fw-bold mb-1">
+                <i class="fas fa-box-open me-2"></i>
+                Combos / Packs
+            </h2>
+            <div class="ee-muted">Gestioná los combos y packs de productos.</div>
+        </div>
+        <a href="{% url 'crear_combo' %}" class="btn btn-primary">
+            <i class="fas fa-plus-circle me-1"></i> Nuevo Combo
+        </a>
+    </div>
 
-<div class="table-responsive">
-    <table class="table table-bordered table-striped align-middle">
-        <thead class="table-dark">
-            <tr>
-                <th>Nombre</th>
-                <th>SKU</th>
-                <th class="text-end">Precio venta</th>
-                <th class="text-end">Costo</th>
-                <th class="text-center">Componentes</th>
-                <th class="text-center">Acciones</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for c in combos %}
-            {% with v=c.variantes.first %}
-            <tr>
-                <td>{{ c.nombre }}</td>
-                <td>{{ v.sku }}</td>
-                <td class="text-end">{{ v.precio_referencial }}</td>
-                <td class="text-end">{{ v.costo }}</td>
-                <td class="text-center"><span class="badge bg-info">{{ v.padre_packs.count }}</span></td>
-                <td class="text-center">
-                    <button class="btn btn-sm btn-warning">✏️</button>
-                    <button class="btn btn-sm btn-danger">🗑️</button>
-                </td>
-            </tr>
-            {% endwith %}
-            {% empty %}
-            <tr><td colspan="6" class="text-center">No hay combos registrados.</td></tr>
-            {% endfor %}
-        </tbody>
-    </table>
-</div>
-
-<!-- ========================================== -->
-<!-- MODAL CREAR PACK -->
-<!-- ========================================== -->
-<div class="modal fade" id="createComboModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <form method="POST" action="{% url 'crear_combo' %}" id="form-crear-pack">
-                {% csrf_token %}
-                <div class="modal-header">
-                    <h5 class="modal-title">Crear Nuevo Pack</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+    <!-- FILTROS -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-5">
+                    <label class="form-label fw-semibold small">Buscar</label>
+                    <div class="input-group">
+                        <span class="input-group-text"><i class="fas fa-search"></i></span>
+                        <input type="text" name="q" class="form-control"
+                               placeholder="Nombre, SKU o código de barras..."
+                               value="{{ request.GET.q|default:'' }}">
+                    </div>
                 </div>
-                <div class="modal-body">
-                    <!-- DATOS DEL PACK -->
-                    <div class="row mb-3">
-                        <div class="col-md-12">
-                            <label class="form-label">Nombre del Pack *</label>
-                            <input type="text" class="form-control" name="nombre" required>
-                        </div>
-                    </div>
-
-                    <div class="row mb-3">
-                        <div class="col-md-6">
-                            <label class="form-label">Categoría *</label>
-                            <select class="form-select" name="categoria" required>
-                                <option value="">Seleccionar</option>
-                                {% for c in categorias %}
-                                <option value="{{ c.id }}">{{ c.name }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                        <div class="col-md-6">
-                            <label class="form-label">Unidad de Medida *</label>
-                            <select class="form-select" name="unidad_medida" required>
-                                <option value="">Seleccionar</option>
-                                {% for u in unidades_medida %}
-                                <option value="{{ u.id }}">{{ u.nombre }}</option>
-                                {% endfor %}
-                            </select>
-                        </div>
-                    </div>
-
-                    <div class="row mb-4">
-                        <div class="col-md-4">
-                            <label class="form-label">Código del Pack</label>
-                            <input type="text" class="form-control" name="codigo" placeholder="Ej: PACK001">
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label">Precio Venta *</label>
-                            <input type="number" step="0.01" class="form-control" name="precio_venta" required>
-                        </div>
-                        <div class="col-md-4">
-                            <label class="form-label">Precio Costo *</label>
-                            <input type="number" step="0.01" class="form-control" name="precio_costo" required>
-                        </div>
-                    </div>
-
-                    <hr>
-                    <h6 class="mb-3">Productos incluidos en el Pack</h6>
-
-                    <div class="table-responsive">
-                        <table class="table table-bordered table-sm align-middle">
-                            <thead class="table-dark text-center">
-                                <tr>
-                                    <th>Tipo</th>
-                                    <th>Producto</th>
-                                    <th>Cantidad</th>
-                                    <th>Precio Unit.</th>
-                                    <th></th>
-                                </tr>
-                            </thead>
-                            <tbody id="pack-detalle-body"></tbody>
-                        </table>
-                    </div>
-
-                    <button type="button" class="btn btn-outline-primary btn-sm" onclick="agregarItemPack()">
-                        <i class="bi bi-plus-circle"></i> Agregar producto
+                <div class="col-md-3">
+                    <label class="form-label fw-semibold small">Categoría</label>
+                    <select name="categoria" class="form-select">
+                        <option value="">Todas</option>
+                        {% for c in categorias %}
+                            <option value="{{ c.id }}"
+                                {% if request.GET.categoria == c.id|stringformat:"s" %}selected{% endif %}>
+                                {{ c.name }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label fw-semibold small">Estado</label>
+                    <select name="activo" class="form-select">
+                        <option value="">Todos</option>
+                        <option value="1" {% if request.GET.activo == '1' %}selected{% endif %}>Activos</option>
+                        <option value="0" {% if request.GET.activo == '0' %}selected{% endif %}>Inactivos</option>
+                    </select>
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-grow-1">
+                        <i class="fas fa-search me-1"></i> Buscar
                     </button>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
-                    <button type="submit" class="btn btn-primary">Guardar Pack</button>
+                    <a href="{% url 'lista_combos' %}" class="btn btn-outline-secondary" title="Limpiar">
+                        <i class="fas fa-eraser"></i>
+                    </a>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- TABLA -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th class="ps-3">Combo</th>
+                            <th>Categoría</th>
+                            <th class="text-center">Slots</th>
+                            <th class="text-center">Opciones</th>
+                            <th class="text-end">Precio Venta</th>
+                            <th class="text-end">Precio Costo</th>
+                            <th class="text-center" style="width: 130px;">Acciones</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for combo in combos %}
+                            <tr>
+                                <td class="ps-3">
+                                    <div class="fw-semibold">{{ combo.nombre }}</div>
+                                    {% if combo.codigo %}
+                                        <div class="small text" style="font-family: monospace;">
+                                            SKU: {{ combo.codigo }}
+                                        </div>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    {% if combo.categoria %}
+                                        <span class="badge bg-secondary-subtle text-body-emphasis">
+                                            {{ combo.categoria.name }}
+                                        </span>
+                                    {% else %}
+                                        <span class="text-body-secondary small">—</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-primary-subtle text-body-emphasis">
+                                        {{ combo.slots_count }}
+                                    </span>
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge bg-success-subtle text-body-emphasis">
+                                        {{ combo.opciones_count }}
+                                    </span>
+                                </td>
+                                <td class="text-end fw-semibold">
+                                    Bs. {{ combo.precio_venta|floatformat:2 }}
+                                </td>
+                                <td class="text-end">
+                                    Bs. {{ combo.precio_costo|floatformat:2 }}
+                                </td>
+                                <td class="text-center">
+                                    <div class="btn-group btn-group-sm">
+                                        <button type="button"
+                                                class="btn btn-outline-secondary btn-ver-detalle"
+                                                data-variante-id="{{ combo.variante_id }}"
+                                                data-nombre="{{ combo.nombre }}"
+                                                title="Ver detalle">
+                                            <i class="fas fa-eye"></i>
+                                        </button>
+                                        <a href="{% url 'editar_combo' combo.id %}"
+                                           class="btn btn-outline-primary" title="Editar">
+                                            <i class="fas fa-edit"></i>
+                                        </a>
+                                        <button type="button"
+                                                class="btn btn-outline-danger btn-eliminar"
+                                                data-id="{{ combo.id }}"
+                                                data-nombre="{{ combo.nombre }}"
+                                                title="Eliminar">
+                                            <i class="fas fa-trash-alt"></i>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% empty %}
+                            <tr>
+                                <td colspan="7" class="text-center py-5">
+                                    <i class="fas fa-box-open display-4 d-block mb-3 opacity-50"></i>
+                                    <p class="mb-1 fw-semibold">No hay combos registrados</p>
+                                    <small class="text-body-secondary">
+                                        Creá tu primer combo haciendo clic en "Nuevo Combo"
+                                    </small>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- PAGINACIÓN (igual que antes) -->
+        {% if combos.has_other_pages %}
+            <div class="card-footer bg-transparent border-0 d-flex justify-content-between align-items-center">
+                <span class="small text-body-secondary">
+                    Mostrando {{ combos.start_index }} - {{ combos.end_index }}
+                    de {{ combos.paginator.count }} combos
+                </span>
+                <nav>
+                    <ul class="pagination pagination-sm mb-0">
+                        {% if combos.has_previous %}
+                            <li class="page-item">
+                                <a class="page-link"
+                                   href="?page={{ combos.previous_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}{% if request.GET.categoria %}&categoria={{ request.GET.categoria }}{% endif %}{% if request.GET.activo %}&activo={{ request.GET.activo }}{% endif %}">
+                                    <i class="fas fa-chevron-left"></i>
+                                </a>
+                            </li>
+                        {% else %}
+                            <li class="page-item disabled">
+                                <span class="page-link"><i class="fas fa-chevron-left"></i></span>
+                            </li>
+                        {% endif %}
+
+                        {% for num in combos.paginator.page_range %}
+                            {% if combos.number == num %}
+                                <li class="page-item active">
+                                    <span class="page-link">{{ num }}</span>
+                                </li>
+                            {% elif num > combos.number|add:'-3' and num < combos.number|add:'3' %}
+                                <li class="page-item">
+                                    <a class="page-link"
+                                       href="?page={{ num }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}{% if request.GET.categoria %}&categoria={{ request.GET.categoria }}{% endif %}{% if request.GET.activo %}&activo={{ request.GET.activo }}{% endif %}">
+                                        {{ num }}
+                                    </a>
+                                </li>
+                            {% endif %}
+                        {% endfor %}
+
+                        {% if combos.has_next %}
+                            <li class="page-item">
+                                <a class="page-link"
+                                   href="?page={{ combos.next_page_number }}{% if request.GET.q %}&q={{ request.GET.q }}{% endif %}{% if request.GET.categoria %}&categoria={{ request.GET.categoria }}{% endif %}{% if request.GET.activo %}&activo={{ request.GET.activo }}{% endif %}">
+                                    <i class="fas fa-chevron-right"></i>
+                                </a>
+                            </li>
+                        {% else %}
+                            <li class="page-item disabled">
+                                <span class="page-link"><i class="fas fa-chevron-right"></i></span>
+                            </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- MODAL ELIMINAR -->
+<div class="modal fade" id="modalEliminar" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-exclamation-triangle text-danger me-2"></i>
+                    Confirmar eliminación
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                ¿Estás seguro de eliminar el combo
+                <strong id="nombreEliminar"></strong>?
+                <p class="small text-body-secondary mb-0 mt-2">
+                    El combo será eliminado permanentemente.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <form method="post" action="{% url 'anular_combo' %}" class="d-inline">
+                    {% csrf_token %}
+                    <input type="hidden" name="id" id="inputIdEliminar">
+                    <button type="submit" class="btn btn-danger">
+                        <i class="fas fa-trash-alt me-1"></i> Eliminar
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL VER DETALLE -->
+<div class="modal fade" id="modalDetalle" tabindex="-1">
+    <div class="modal-dialog modal-dialog-centered modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-box-open text-primary me-2"></i>
+                    <span id="detalleNombre"></span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" id="detalleBody">
+                <div class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cerrar</button>
+            </div>
         </div>
     </div>
 </div>
 
 <script>
-let packIndex = 0;
-let productosGenericos = [];
-let productosDefinidos = [];
-
-// Cargar datos al abrir modal
-document.getElementById('createComboModal').addEventListener('show.bs.modal', function() {
-    fetch("{% url 'obtener_productos_genericos' %}")
-        .then(r => r.json())
-        .then(data => {
-            productosGenericos = data.productos || [];
-        });
-    
-    fetch("{% url 'obtener_productos_definidos' %}")
-        .then(r => r.json())
-        .then(data => {
-            productosDefinidos = data.variantes || [];
-        });
-});
-
-function agregarItemPack() {
-    const tbody = document.getElementById('pack-detalle-body');
-    
-    const html = `
-    <tr>
-        <td>
-            <select class="form-select form-select-sm"
-                    name="detalle_${packIndex}_tipo"
-                    onchange="cambiarTipoPack(this, ${packIndex})"
-                    required>
-                <option value="">Tipo</option>
-                <option value="item">Producto genérico</option>
-                <option value="variante">Producto definido</option>
-            </select>
-        </td>
-        <td>
-            <select class="form-select form-select-sm"
-                    id="producto-pack-${packIndex}"
-                    name="detalle_${packIndex}_producto_item_id"
-                    disabled
-                    required>
-                <option value="">Seleccione primero el tipo</option>
-            </select>
-        </td>
-        <td>
-            <input type="number"
-                   name="detalle_${packIndex}_cantidad"
-                   class="form-control form-control-sm"
-                   min="1"
-                   value="1"
-                   required>
-        </td>
-        <td>
-            <input type="number"
-                   step="0.01"
-                   name="detalle_${packIndex}_precio_unitario"
-                   class="form-control form-control-sm"
-                   value="0"
-                   required>
-        </td>
-        <td class="text-center">
-            <button type="button"
-                    class="btn btn-danger btn-sm"
-                    onclick="this.closest('tr').remove()">
-                ❌
-            </button>
-        </td>
-    </tr>
-    `;
-    
-    tbody.insertAdjacentHTML('beforeend', html);
-    packIndex++;
-}
-
-function cambiarTipoPack(select, index) {
-    const fila = select.closest('tr');
-    const selectProducto = fila.querySelector(`#producto-pack-${index}`);
-    
-    selectProducto.innerHTML = '';
-    selectProducto.disabled = false;
-    
-    if (select.value === 'item') {
-        // PRODUCTOS GENÉRICOS
-        selectProducto.name = `detalle_${index}_producto_item_id`;
-        selectProducto.innerHTML = `<option value="">Producto genérico</option>`;
-        
-        productosGenericos.forEach(p => {
-            selectProducto.innerHTML += `
-                <option value="${p.id}">
-                    ${p.nombre}
-                </option>`;
-        });
-        
-    } else if (select.value === 'variante') {
-        // PRODUCTOS DEFINIDOS
-        selectProducto.name = `detalle_${index}_producto_variante_id`;
-        selectProducto.innerHTML = `<option value="">Producto definido</option>`;
-        
-        productosDefinidos.forEach(p => {
-            selectProducto.innerHTML += `
-                <option value="${p.producto_variante_id}">
-                    ${p.nombre_completo}
-                </option>`;
-        });
-        
-    } else {
-        selectProducto.disabled = true;
-        selectProducto.innerHTML = `<option value="">Seleccione primero el tipo</option>`;
-    }
-}
-
-// Limpiar al cerrar
-document.getElementById('createComboModal').addEventListener('hidden.bs.modal', function() {
-    document.getElementById('pack-detalle-body').innerHTML = '';
-    packIndex = 0;
-});
-
-// Validar antes de enviar
-document.getElementById('form-crear-pack').addEventListener('submit', function(e) {
-    const filas = document.querySelectorAll('#pack-detalle-body tr');
-    if (filas.length === 0) {
-        e.preventDefault();
-        alert('Debes agregar al menos un producto al pack');
-        return false;
-    }
-    
-    let valido = true;
-    filas.forEach((fila, index) => {
-        const tipo = fila.querySelector(`select[name="detalle_${index}_tipo"]`);
-        const producto = fila.querySelector(`select[name^="detalle_${index}_producto"]`);
-        const cantidad = fila.querySelector(`input[name="detalle_${index}_cantidad"]`);
-        const precio = fila.querySelector(`input[name="detalle_${index}_precio_unitario"]`);
-        
-        if (!tipo.value || !producto.value || !cantidad.value || !precio.value) {
-            valido = false;
-        }
+// ANULAR
+document.querySelectorAll('.btn-eliminar').forEach(btn => {
+    btn.addEventListener('click', function() {
+        document.getElementById('nombreEliminar').textContent = this.dataset.nombre;
+        document.getElementById('inputIdEliminar').value = this.dataset.id;
+        new bootstrap.Modal(document.getElementById('modalEliminar')).show();
     });
-    
-    if (!valido) {
-        e.preventDefault();
-        alert('Todos los campos del detalle son obligatorios');
-        return false;
-    }
+});
+
+// VER DETALLE (usa api_combo_slots)
+document.querySelectorAll('.btn-ver-detalle').forEach(btn => {
+    btn.addEventListener('click', function() {
+        const varianteId = this.dataset.varianteId;
+        const nombre = this.dataset.nombre;
+
+        document.getElementById('detalleNombre').textContent = nombre;
+        document.getElementById('detalleBody').innerHTML = `
+            <div class="text-center py-4">
+                <div class="spinner-border text-primary" role="status"></div>
+                <p class="mt-2 mb-0 small text-body-secondary">Cargando detalle...</p>
+            </div>`;
+
+        new bootstrap.Modal(document.getElementById('modalDetalle')).show();
+
+        fetch(`/api/combo/${varianteId}/slots/`)
+            .then(r => r.json())
+            .then(data => {
+                if (!data.ok) {
+                    document.getElementById('detalleBody').innerHTML = `
+                        <div class="alert alert-danger mb-0">
+                            ${data.error || 'Error al cargar el detalle'}
+                        </div>`;
+                    return;
+                }
+
+                let html = `
+                    <div class="mb-3 d-flex justify-content-between align-items-center">
+                        <span class="fw-semibold">Precio de venta:</span>
+                        <span class="fs-5 fw-bold">Bs. ${parseFloat(data.precio_referencial).toFixed(2)}</span>
+                    </div>`;
+
+                if (!data.slots || data.slots.length === 0) {
+                    html += `<div class="alert alert-warning mb-0">Este combo no tiene slots configurados.</div>`;
+                } else {
+                    data.slots.forEach(slot => {
+                        html += `
+                            <div class="card border-0 shadow-sm mb-3">
+                                <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <span class="fw-bold">${slot.nombre}</span>
+                                        ${slot.tipo ? `<span class="badge bg-secondary-subtle text-body-emphasis ms-2">${slot.tipo}</span>` : ''}
+                                    </div>
+                                    <span class="badge bg-primary">Elige ${slot.cantidad}</span>
+                                </div>
+                                <div class="card-body p-0">
+                                    <table class="table table-sm mb-0">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th class="ps-3">Opción</th>
+                                                <th>SKU</th>
+                                                <th class="text-end">Precio extra</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>`;
+                        if (slot.opciones.length === 0) {
+                            html += `<tr><td colspan="3" class="text-center text-body-secondary py-2">Sin opciones</td></tr>`;
+                        } else {
+                            slot.opciones.forEach(o => {
+                                html += `
+                                    <tr>
+                                        <td class="ps-3">${o.nombre}</td>
+                                        <td><code>${o.sku}</code></td>
+                                        <td class="text-end">Bs. ${parseFloat(o.precio_extra).toFixed(2)}</td>
+                                    </tr>`;
+                            });
+                        }
+                        html += `</tbody></table></div></div>`;
+                    });
+                }
+
+                document.getElementById('detalleBody').innerHTML = html;
+            })
+            .catch(err => {
+                console.error(err);
+                document.getElementById('detalleBody').innerHTML = `
+                    <div class="alert alert-danger mb-0">Error de conexión al cargar el detalle</div>`;
+            });
+    });
 });
 </script>
+
 {% endblock %}

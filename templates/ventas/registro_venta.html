@@ -215,11 +215,12 @@
                 {% endif %}
 
                 {# ============= PACKS (siempre igual) ============= #}
+                {# ============= PACKS / COMBOS ============= #}
                 {% for pack in packs %}
                 <div class="producto-card"
                     data-tipo="pack"
-                    data-id="{{ pack.id }}"
-                    data-precio="{{ precio_pack|get_item:pack.id|default:'0' }}"
+                    data-id="{{ pack.variante.id }}"
+                    data-precio="{{ precio_pack|get_item:pack.variante.id|default:'0' }}"
                     data-categoria="{{ pack.category.id|default:'' }}"
                     data-nombre="{{ pack.nombre }}"
                     data-nombre-producto="{{ pack.nombre }}"
@@ -233,15 +234,15 @@
                             alt="{{ pack.nombre }}"
                             onerror="this.src='https://placehold.co/200x200/10b981/ffffff?text=P'">
                         <div class="card-overlay">
-                            <i class="fas fa-plus-circle"></i>
+                            <i class="fas fa-hand-pointer"></i>
                         </div>
                     </div>
 
                     <div class="producto-info">
                         <div class="producto-nombre">{{ pack.nombre }}</div>
-                        <div class="producto-variante">Pack de productos</div>
+                        <div class="producto-variante"><i class="fas fa-palette"></i> Elegir opciones</div>
                         <div class="producto-footer">
-                            <span class="producto-precio">Bs {{ precio_pack|get_item:pack.id|floatformat:2 }}</span>
+                            <span class="producto-precio">Bs {{ precio_pack|get_item:pack.variante.id|floatformat:2 }}</span>
                             <span class="producto-cat">{{ pack.category.name|default:"Pack" }}</span>
                         </div>
                     </div>
@@ -702,6 +703,35 @@
     </div>
 </div>
 
+<!-- ── MODAL SELECTOR DE COMBOS / PACKS ─────────────────────── -->
+<div class="modal fade" id="modalComboSlots" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered modal-lg" style="max-height:90vh;">
+        <div class="modal-content" style="max-height:90vh;display:flex;flex-direction:column;">
+            <div class="modal-header" style="border-bottom:1px solid var(--border);">
+                <h5 class="modal-title" id="modalComboTitulo">
+                    <i class="fas fa-layer-group me-2"></i>Cargar combo
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body" style="overflow-y:auto;flex:1 1 auto;">
+                <div id="modalComboSlotsBody">
+                    <div class="text-center py-4">
+                        <div class="spinner-border text-primary" role="status"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer" style="border-top:1px solid var(--border);">
+                <div class="me-auto small">
+                    <span id="comboProgreso" class="fw-semibold">0/0 elegidos</span>
+                </div>
+                <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancelar</button>
+                <button type="button" class="btn btn-primary" id="btnConfirmarCombo" disabled>
+                    <i class="fas fa-cart-plus me-1"></i> Agregar al carrito
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 
 <script>        
     // ===================== ♻️ FUNCIÓN COMPARTIDA PARA SOLICITAR CONFIRMACIÓN =====================
@@ -925,6 +955,8 @@
                             ${tieneDescuento ? `<span style="color:#e53e3e;font-size:10px;"> (Desc: -Bs ${item.descuento.toFixed(2)})</span>` : ''}
                         </div>
                         ${tieneDescuento ? `<div style="font-size:9px;color:#10b981;">Precio c/desc: Bs ${precioConDescuento.toFixed(2)}</div>` : ''}
+                        ${item.tipo === 'pack' && item.selecciones ? `<div style="font-size:10px;color:#64748b;margin-top:2px;line-height:1.3;">${item.selecciones.map(s => `• ${s.nombre || '#'+s.variante_id}`).join('<br>')}</div>` : ''}
+                        
                         <div class="di-descuento">
                             <input type="number" class="input-descuento-item" 
                                 data-index="${index}"
@@ -1403,7 +1435,8 @@
                                 cantidad: item.cantidad,
                                 precio: truncar2Decimales(item.precio),
                                 descuento: truncar2Decimales(item.descuento || 0),
-                                subtotal: truncar2Decimales(item.subtotal)
+                                subtotal: truncar2Decimales(item.subtotal),
+                                selecciones: item.selecciones || [],
                             }))
                         };
 
@@ -1840,7 +1873,262 @@
                 document.body.style.overflow = '';
             }
         }
+        // =====================================================
+        // MODAL DE COMBOS / PACKS (slots)
+        // =====================================================
+        let modalComboBS = null;
+        let comboActual = null;
+        // { slot_id: { variante_id: cantidad } }
+        let seleccionCombo = {};
 
+        async function abrirModalCombo(varianteId, nombre, precio, cardElement) {
+            try {
+                const resp = await fetch(`/api/combo/${varianteId}/slots/?almacen=${almacenId}`);
+                const data = await resp.json();
+
+                if (!data.ok) {
+                    mostrarMensaje(data.error || 'No se pudo cargar el combo', 'error');
+                    return;
+                }
+
+                comboActual = { variante_id: varianteId, nombre, precio, slots: data.slots || [] };
+                seleccionCombo = {};
+
+                if (comboActual.slots.length === 0) {
+                    mostrarMensaje('Este combo no tiene slots configurados', 'warning');
+                    return;
+                }
+
+                // Inicializar seleccionCombo con mapas vacíos por slot
+                comboActual.slots.forEach(slot => {
+                    seleccionCombo[slot.slot_id] = {};
+                });
+
+                renderizarModalCombo();
+                actualizarProgresoCombo();
+
+                document.getElementById('modalComboTitulo').innerHTML =
+                    `<i class="fas fa-layer-group me-2"></i>${nombre} — Bs ${precio.toFixed(2)}`;
+
+                if (!modalComboBS) {
+                    modalComboBS = new bootstrap.Modal(document.getElementById('modalComboSlots'));
+                }
+                modalComboBS.show();
+
+                if (cardElement) {
+                    cardElement.classList.add('added');
+                    setTimeout(() => cardElement.classList.remove('added'), 400);
+                }
+            } catch (e) {
+                console.error(e);
+                mostrarMensaje('Error al cargar combo', 'error');
+            }
+        }
+
+        function sumaSlot(slotId) {
+            const mapa = seleccionCombo[slotId] || {};
+            return Object.values(mapa).reduce((s, n) => s + n, 0);
+        }
+
+        function renderizarModalCombo() {
+            const body = document.getElementById('modalComboSlotsBody');
+            let html = '';
+
+            comboActual.slots.forEach(slot => {
+                const mapa = seleccionCombo[slot.slot_id] || {};
+                const totalSlot = sumaSlot(slot.slot_id);
+
+                html += `
+                    <div class="card mb-3 border-0 shadow-sm">
+                        <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                            <div>
+                                <span class="fw-bold">${slot.nombre}</span>
+                                ${slot.tipo ? `<span class="badge bg-secondary-subtle text-body-emphasis ms-2">${slot.tipo}</span>` : ''}
+                            </div>
+                            <span class="badge ${totalSlot === slot.cantidad ? 'bg-success' : 'bg-primary'}">
+                                Elige ${slot.cantidad} · ${totalSlot}/${slot.cantidad}
+                            </span>
+                        </div>
+                        <div class="card-body p-2">
+                            <div class="row g-2">`;
+
+                slot.opciones.forEach(op => {
+                    const cant = mapa[op.variante_id] || 0;
+                    const stock = op.stock;
+                    const sinStock = op.maneja_stock && stock !== null && stock <= 0;
+                    const precioExtra = parseFloat(op.precio_extra) || 0;
+                    const puedeSumar = totalSlot < slot.cantidad && !sinStock;
+
+                    html += `
+                        <div class="col-md-6">
+                            <div class="opcion-combo-card border rounded p-2 ${cant > 0 ? 'border-primary bg-primary-subtle' : ''} ${sinStock ? 'opacity-50' : ''}"
+                                 data-slot="${slot.slot_id}"
+                                 data-variante="${op.variante_id}"
+                                 data-maneja-stock="${op.maneja_stock}"
+                                 data-stock="${stock !== null ? stock : ''}">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div class="flex-grow-1">
+                                        <div class="fw-semibold small">${op.nombre}</div>
+                                        <div class="text" style="font-size:0.7rem;">SKU: ${op.sku || '—'}</div>
+                                        ${precioExtra > 0 ? `<div class="text-success" style="font-size:0.75rem;">+ Bs ${precioExtra.toFixed(2)}</div>` : ''}
+                                        ${op.maneja_stock && stock !== null ? `<div class="text" style="font-size:0.7rem;">Stock: ${stock}</div>` : ''}
+                                    </div>
+                                    <div class="d-flex align-items-center gap-1">
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-danger btn-op-restar"
+                                                data-slot="${slot.slot_id}"
+                                                data-variante="${op.variante_id}"
+                                                ${cant === 0 ? 'disabled' : ''}>
+                                            <i class="fas fa-minus"></i>
+                                        </button>
+                                        <span class="fw-bold" style="min-width:24px;text-align:center;">${cant}</span>
+                                        <button type="button"
+                                                class="btn btn-sm btn-outline-primary btn-op-sumar"
+                                                data-slot="${slot.slot_id}"
+                                                data-variante="${op.variante_id}"
+                                                data-maneja-stock="${op.maneja_stock}"
+                                                data-stock="${stock !== null ? stock : ''}"
+                                                ${puedeSumar ? '' : 'disabled'}>
+                                            <i class="fas fa-plus"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>`;
+                });
+
+                html += `</div></div></div>`;
+            });
+
+            body.innerHTML = html;
+
+            // Bind botones +
+            body.querySelectorAll('.btn-op-sumar').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const slotId = parseInt(this.dataset.slot);
+                    const varianteId = parseInt(this.dataset.variante);
+                    const manejaStock = this.dataset.manejaStock === 'true';
+                    const stock = this.dataset.stock !== '' ? parseInt(this.dataset.stock) : null;
+
+                    const slot = comboActual.slots.find(s => s.slot_id === slotId);
+                    if (!slot) return;
+
+                    if (sumaSlot(slotId) >= slot.cantidad) {
+                        mostrarMensaje(`Este slot solo permite ${slot.cantidad} opción(es)`, 'warning');
+                        return;
+                    }
+
+                    const actual = (seleccionCombo[slotId] || {})[varianteId] || 0;
+
+                    // Validar stock
+                    if (manejaStock && stock !== null && actual + 1 > stock) {
+                        mostrarMensaje(`Stock insuficiente. Disponible: ${stock}`, 'warning');
+                        return;
+                    }
+
+                    seleccionCombo[slotId][varianteId] = actual + 1;
+                    renderizarModalCombo();
+                    actualizarProgresoCombo();
+                });
+            });
+
+            // Bind botones -
+            body.querySelectorAll('.btn-op-restar').forEach(btn => {
+                btn.addEventListener('click', function() {
+                    const slotId = parseInt(this.dataset.slot);
+                    const varianteId = parseInt(this.dataset.variante);
+                    const actual = (seleccionCombo[slotId] || {})[varianteId] || 0;
+                    if (actual <= 0) return;
+
+                    if (actual === 1) {
+                        delete seleccionCombo[slotId][varianteId];
+                    } else {
+                        seleccionCombo[slotId][varianteId] = actual - 1;
+                    }
+                    renderizarModalCombo();
+                    actualizarProgresoCombo();
+                });
+            });
+        }
+
+        function actualizarProgresoCombo() {
+            if (!comboActual) return;
+            let totalReq = 0, totalEl = 0, completo = true;
+            comboActual.slots.forEach(slot => {
+                totalReq += slot.cantidad;
+                const el = sumaSlot(slot.slot_id);
+                totalEl += el;
+                if (el !== slot.cantidad) completo = false;
+            });
+            document.getElementById('comboProgreso').textContent = `${totalEl}/${totalReq} elegidos`;
+            document.getElementById('btnConfirmarCombo').disabled = !completo;
+        }
+
+        document.getElementById('btnConfirmarCombo')?.addEventListener('click', function() {
+            if (!comboActual) return;
+
+            for (const slot of comboActual.slots) {
+                if (sumaSlot(slot.slot_id) !== slot.cantidad) {
+                    mostrarMensaje(`Falta elegir opciones en "${slot.nombre}"`, 'warning');
+                    return;
+                }
+            }
+
+            const selecciones = [];
+            let totalExtra = 0;
+
+            comboActual.slots.forEach(slot => {
+                const mapa = seleccionCombo[slot.slot_id] || {};
+                Object.keys(mapa).forEach(varianteIdStr => {
+                    const varianteId = parseInt(varianteIdStr);
+                    const cant = mapa[varianteIdStr];
+                    const op = slot.opciones.find(o => o.variante_id === varianteId);
+                    const precioExtra = op ? (parseFloat(op.precio_extra) || 0) : 0;
+
+                    totalExtra += precioExtra * cant;
+
+                    // Expandir: una entrada por unidad elegida
+                    for (let k = 0; k < cant; k++) {
+                        selecciones.push({
+                            slot_id: slot.slot_id,
+                            variante_id: varianteId,
+                            precio_extra: precioExtra,
+                            nombre: op ? op.nombre : `#${varianteId}`,
+                        });
+                    }
+                });
+            });
+
+            const precioFinal = comboActual.precio + totalExtra;
+
+            carrito.push({
+                tipo: 'pack',
+                id: comboActual.variante_id,
+                nombre: comboActual.nombre + (totalExtra > 0 ? ` (+Bs ${totalExtra.toFixed(2)})` : ''),
+                precio: precioFinal,
+                cantidad: 1,
+                subtotal: precioFinal,
+                selecciones: selecciones,
+            });
+
+            actualizarCarrito();
+            mostrarMensaje(`Combo "${comboActual.nombre}" agregado`, 'success');
+
+            if (modalComboBS) modalComboBS.hide();
+            comboActual = null;
+            seleccionCombo = {};
+        });
+
+        // ===================== COMBOS: abrir modal de slots =====================
+        document.querySelectorAll('.producto-card[data-tipo="pack"]').forEach(card => {
+            card.addEventListener('click', function(e) {
+                e.stopImmediatePropagation();
+                const varianteId = parseInt(this.dataset.id);
+                const nombre = this.dataset.nombre;
+                const precio = parseFloat(this.dataset.precio);
+                abrirModalCombo(varianteId, nombre, precio, this);
+            }, true);
+        });
         // ===================== MODAL DE VARIANTES (modo agrupado) =====================
         const MODO_VARIANTES = '{{ modo_variantes }}';
 

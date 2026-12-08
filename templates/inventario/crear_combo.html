@@ -1,0 +1,720 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}{{ titulo }}{% endblock %}
+
+{% block content %}
+<div class="container py-4" style="max-width: 960px;">
+
+    <!-- ENCABEZADO -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold mb-1"><i class="fas fa-box-open me-2"></i>Nuevo Combo / Pack</h2>
+
+            <p class="text-muted mb-0">Seguí los 3 pasos para armar el combo.</p>
+        </div>
+        <a href="{% url 'lista_combos' %}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-1"></i> Volver
+        </a>
+    </div>
+
+    <form method="post" id="formCombo">
+        {% csrf_token %}
+
+        <!-- ============================================================ -->
+        <!-- PASO 1: DATOS DEL COMBO                                       -->
+        <!-- ============================================================ -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-primary text-white py-3">
+                <h5 class="mb-0"><i class="fas fa-1 me-2"></i>Paso 1 — Datos del combo</h5>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-3">
+                    Completá la información básica. El <strong>precio de venta</strong> es el precio general;
+                    después podés definir precios distintos por canal (mesa, delivery, etc.).
+                </p>
+
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <label class="form-label fw-semibold">Nombre del combo *</label>
+                        <input type="text" name="nombre" class="form-control" required maxlength="100"
+                               placeholder="Ej: Combo San Valentín">
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Categoría</label>
+                        <select name="categoria" class="form-select">
+                            <option value="">-- Sin categoría --</option>
+                            {% for c in categorias %}
+                                <option value="{{ c.id }}">{{ c.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Unidad de medida *</label>
+                        <select name="unidad_medida" class="form-select" required>
+                            <option value="">Seleccionar...</option>
+                            {% for u in unidades_medida %}
+                                <option value="{{ u.id }}">{{ u.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Precio de venta *</label>
+                        <div class="input-group">
+                            <span class="input-group-text">Bs.</span>
+                            <input type="number" step="0.01" min="0" name="precio_venta"
+                                   class="form-control" required placeholder="0.00">
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label fw-semibold">Precio de costo</label>
+                        <div class="input-group">
+                            <span class="input-group-text">Bs.</span>
+                            <input type="number" step="0.01" min="0" name="precio_costo"
+                                   class="form-control" value="0">
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">SKU / Código</label>
+                        <input type="text" name="codigo" class="form-control"
+                               placeholder="Auto-generado si vacío">
+                    </div>
+                    <div class="col-md-6">
+                        <label class="form-label fw-semibold">Código de barras</label>
+                        <input type="text" name="codigo_barras" class="form-control" placeholder="Opcional">
+                    </div>
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Descripción</label>
+                        <textarea name="descripcion" class="form-control" rows="2"
+                                  placeholder="Descripción opcional del combo..."></textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- PASO 2: SLOTS                                                 -->
+        <!-- ============================================================ -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-primary text-white py-3 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-2 me-2"></i>Paso 2 — Slots del combo</h5>
+                <button type="button" class="btn btn-sm btn-light" id="btnAgregarSlot">
+                    <i class="fas fa-plus me-1"></i> Agregar slot
+                </button>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-3">
+                    Un <strong>slot</strong> es un "hueco" del combo. Por ejemplo:
+                    <span class="badge bg-light text-dark border">Plato principal × 2</span>
+                    <span class="badge bg-light text-dark border">Bebida × 2</span>.
+                    La <strong>cantidad</strong> indica cuántas opciones debe elegir el cliente de ese slot.
+                </p>
+
+                <div id="listaSlots">
+                    <div class="text-center py-5 text-muted" id="slotsVacio">
+                        <i class="fas fa-layer-group display-5 d-block mb-3 opacity-50"></i>
+                        <p class="mb-1 fw-semibold">Todavía no hay slots</p>
+                        <small>Hacé clic en "Agregar slot" para empezar.</small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================================ -->
+        <!-- PASO 3: PRECIOS POR CANAL (opcional)                          -->
+        <!-- ============================================================ -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-secondary text-white py-3 d-flex justify-content-between align-items-center">
+                <h5 class="mb-0"><i class="fas fa-3 me-2"></i>Paso 3 — Precios por canal (opcional)</h5>
+                <button type="button" class="btn btn-sm btn-light" id="btnAgregarPrecio">
+                    <i class="fas fa-plus me-1"></i> Agregar canal
+                </button>
+            </div>
+            <div class="card-body">
+                <p class="text-muted small mb-3">
+                    Si querés que el combo tenga distinto precio según el canal (mesa, delivery, llevar),
+                    agregalo acá. Si no, se usa el <strong>precio de venta</strong> del Paso 1.
+                </p>
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th>Canal</th>
+                            <th style="width: 180px;">Precio</th>
+                            <th style="width: 60px;"></th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodyPrecios">
+                        <tr id="sinPrecios">
+                            <td colspan="3" class="text-center text-muted small py-3">
+                                Sin precios por canal (se usará el precio de venta general).
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- ACCIONES -->
+        <div class="d-flex justify-content-end gap-2 mb-5">
+            <a href="{% url 'lista_combos' %}" class="btn btn-outline-secondary">
+                <i class="fas fa-times me-1"></i> Cancelar
+            </a>
+            <button type="submit" class="btn btn-primary px-4">
+                <i class="fas fa-check me-1"></i> Guardar combo
+            </button>
+        </div>
+    </form>
+</div>
+
+<!-- ================================================================ -->
+<!-- MODAL: AGREGAR OPCIONES A UN SLOT                                 -->
+<!-- ================================================================ -->
+<div class="modal fade" id="modalOpciones" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title">
+                    <i class="fas fa-plus-circle text-primary me-2"></i>
+                    Agregar opciones a: <span id="modalSlotNombre" class="text-primary"></span>
+                </h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+
+                <!-- Buscador -->
+                <div class="input-group mb-3">
+                    <span class="input-group-text"><i class="fas fa-search"></i></span>
+                    <input type="text" id="inputBusqueda" class="form-control"
+                           placeholder="Escribí nombre o SKU de la variante...">
+                </div>
+
+                <!-- Resultados -->
+                <div id="resultadosBusqueda" style="max-height: 350px; overflow-y: auto;">
+                    <div class="text-center py-4 text-muted small">
+                        <i class="fas fa-search display-6 d-block mb-2 opacity-50"></i>
+                        Escribí al menos 2 letras para buscar
+                    </div>
+                </div>
+
+                <!-- Paginación -->
+                <div id="paginacionBusqueda" class="d-flex justify-content-between align-items-center mt-3" style="display:none;">
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="btnPaginaAnterior" disabled>
+                        <i class="fas fa-chevron-left"></i> Anterior
+                    </button>
+                    <span class="small text-muted" id="infoPagina"></span>
+                    <button type="button" class="btn btn-sm btn-outline-secondary" id="btnPaginaSiguiente" disabled>
+                        Siguiente <i class="fas fa-chevron-right"></i>
+                    </button>
+                </div>
+
+                <hr>
+
+                <!-- Opciones ya agregadas a este slot -->
+                <h6 class="fw-bold mb-2">
+                    <i class="fas fa-check-circle text-success me-1"></i>
+                    Opciones agregadas a este slot (<span id="contadorOpcionesSlot">0</span>)
+                </h6>
+                <div id="opcionesDelSlot" class="mb-0">
+                    <p class="text-muted small mb-0">Todavía no agregaste opciones a este slot.</p>
+                </div>
+
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">
+                    <i class="fas fa-check me-1"></i> Listo
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .resultado-item {
+        padding: 10px 12px;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: all 0.15s;
+        margin-bottom: 6px;
+    }
+    .resultado-item:hover {
+        background: #f8fafc;
+        border-color: #0d6efd;
+    }
+    .resultado-item.ya-agregado {
+        opacity: 0.5;
+        background: #f1f5f9;
+        cursor: not-allowed;
+    }
+    .slot-card {
+        border: 2px solid #e5e7eb;
+        border-radius: 10px;
+        padding: 16px;
+        margin-bottom: 12px;
+        background: #fff;
+        transition: border-color 0.15s;
+    }
+    .slot-card:hover {
+        border-color: #0d6efd;
+    }
+    .slot-card .slot-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 12px;
+    }
+    .slot-card .slot-numero {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: #0d6efd;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: bold;
+    }
+    .opcion-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        background: #e7f1ff;
+        border: 1px solid #b6d4fe;
+        border-radius: 20px;
+        padding: 4px 12px;
+        margin: 3px;
+        font-size: 0.85rem;
+    }
+    .opcion-pill .btn-quitar {
+        background: none;
+        border: none;
+        color: #dc3545;
+        cursor: pointer;
+        padding: 0;
+        font-size: 1rem;
+        line-height: 1;
+    }
+</style>
+
+<script>
+// =====================================================
+// ESTADO
+// =====================================================
+// slots = [
+//   { nombre, tipo, cantidad, opciones: [{variante_id, nombre, sku, precio_extra}] }
+// ]
+let slots = [];
+let slotActivoIdx = null;   // índice del slot al que se agregan opciones
+let paginaActual = 1;
+let totalPaginas = 1;
+let timerBusqueda = null;
+
+const URL_BUSCAR_VARIANTES = "{% url 'buscar_variantes_pack' %}";
+
+const listaSlotsDiv = document.getElementById('listaSlots');
+const inputBusqueda = document.getElementById('inputBusqueda');
+const resultadosDiv = document.getElementById('resultadosBusqueda');
+const paginacionDiv = document.getElementById('paginacionBusqueda');
+const modalOpciones = new bootstrap.Modal(document.getElementById('modalOpciones'));
+
+// =====================================================
+// PASO 2: AGREGAR / RENDERIZAR SLOTS
+// =====================================================
+document.getElementById('btnAgregarSlot').addEventListener('click', function() {
+    slots.push({ nombre: '', tipo: '', cantidad: 1, opciones: [] });
+    renderizarSlots();
+});
+
+function renderizarSlots() {
+    const vacio = document.getElementById('slotsVacio');
+
+    if (slots.length === 0) {
+        if (vacio) vacio.style.display = '';
+        listaSlotsDiv.innerHTML = `
+            <div class="text-center py-5 text-muted" id="slotsVacio">
+                <i class="fas fa-layer-group display-5 d-block mb-3 opacity-50"></i>
+                <p class="mb-1 fw-semibold">Todavía no hay slots</p>
+                <small>Hacé clic en "Agregar slot" para empezar.</small>
+            </div>`;
+        return;
+    }
+
+    listaSlotsDiv.innerHTML = '';
+
+    slots.forEach((slot, idx) => {
+        const card = document.createElement('div');
+        card.className = 'slot-card';
+        card.innerHTML = `
+            <div class="slot-header">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="slot-numero">${idx + 1}</div>
+                    <span class="fw-bold text-muted small">Slot</span>
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-danger btn-eliminar-slot" title="Eliminar slot">
+                    <i class="fas fa-trash-alt"></i>
+                </button>
+            </div>
+
+            <div class="row g-2 mb-3">
+                <div class="col-md-5">
+                    <label class="form-label small fw-semibold mb-1">Nombre del slot *</label>
+                    <input type="text" class="form-control form-control-sm input-slot-nombre"
+                           value="${escapeHtml(slot.nombre)}"
+                           placeholder="Ej: Plato principal, Bebida, Talla...">
+                </div>
+                <div class="col-md-3">
+                    <label class="form-label small fw-semibold mb-1">Tipo (opcional)</label>
+                    <input type="text" class="form-control form-control-sm input-slot-tipo"
+                           value="${escapeHtml(slot.tipo)}"
+                           placeholder="plato, bebida...">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold mb-1">Cantidad *</label>
+                    <input type="number" min="1" class="form-control form-control-sm input-slot-cantidad"
+                           value="${slot.cantidad}">
+                </div>
+                <div class="col-md-2 d-flex align-items-end">
+                    <button type="button" class="btn btn-sm btn-primary w-100 btn-agregar-opcion">
+                        <i class="fas fa-plus me-1"></i> Opciones
+                    </button>
+                </div>
+            </div>
+
+            <div class="opciones-container">
+                <div class="small fw-semibold mb-1 text-muted">
+                    Opciones elegibles (${slot.opciones.length}):
+                </div>
+                <div class="lista-opciones">
+                    ${slot.opciones.length === 0
+                        ? '<span class="text-muted small fst-italic">Sin opciones todavía. Hacé clic en "Opciones".</span>'
+                        : slot.opciones.map((op, opIdx) => `
+                            <span class="opcion-pill">
+                                ${escapeHtml(op.nombre)}
+                                <button type="button" class="btn-quitar" data-slot="${idx}" data-opcion="${opIdx}" title="Quitar">
+                                    <i class="fas fa-times"></i>
+                                </button>
+                            </span>
+                        `).join('')
+                    }
+                </div>
+            </div>
+        `;
+
+        // Bind inputs del slot
+        card.querySelector('.input-slot-nombre').addEventListener('input', function() {
+            slots[idx].nombre = this.value;
+        });
+        card.querySelector('.input-slot-tipo').addEventListener('input', function() {
+            slots[idx].tipo = this.value;
+        });
+        card.querySelector('.input-slot-cantidad').addEventListener('input', function() {
+            slots[idx].cantidad = parseInt(this.value) || 1;
+        });
+
+        // Eliminar slot
+        card.querySelector('.btn-eliminar-slot').addEventListener('click', function() {
+            if (confirm(`¿Eliminar el slot "${slots[idx].nombre || 'sin nombre'}"?`)) {
+                slots.splice(idx, 1);
+                if (slotActivoIdx === idx) slotActivoIdx = null;
+                renderizarSlots();
+            }
+        });
+
+        // Abrir modal para agregar opciones
+        card.querySelector('.btn-agregar-opcion').addEventListener('click', function() {
+            if (!slots[idx].nombre.trim()) {
+                alert('Primero poné un nombre al slot.');
+                return;
+            }
+            abrirModalOpciones(idx);
+        });
+
+        // Quitar opción individual
+        card.querySelectorAll('.btn-quitar').forEach(btn => {
+            btn.addEventListener('click', function() {
+                const sIdx = parseInt(this.dataset.slot);
+                const oIdx = parseInt(this.dataset.opcion);
+                slots[sIdx].opciones.splice(oIdx, 1);
+                renderizarSlots();
+            });
+        });
+
+        listaSlotsDiv.appendChild(card);
+    });
+}
+
+// =====================================================
+// MODAL DE OPCIONES
+// =====================================================
+function abrirModalOpciones(idx) {
+    slotActivoIdx = idx;
+    document.getElementById('modalSlotNombre').textContent = slots[idx].nombre;
+
+    // Resetear buscador
+    inputBusqueda.value = '';
+    resultadosDiv.innerHTML = `
+        <div class="text-center py-4 text-muted small">
+            <i class="fas fa-search display-6 d-block mb-2 opacity-50"></i>
+            Escribí al menos 2 letras para buscar
+        </div>`;
+    paginacionDiv.style.display = 'none';
+
+    renderizarOpcionesDelSlotModal();
+    modalOpciones.show();
+}
+
+function renderizarOpcionesDelSlotModal() {
+    const cont = document.getElementById('opcionesDelSlot');
+    const contador = document.getElementById('contadorOpcionesSlot');
+
+    if (slotActivoIdx === null) return;
+    const ops = slots[slotActivoIdx].opciones;
+    contador.textContent = ops.length;
+
+    if (ops.length === 0) {
+        cont.innerHTML = '<p class="text-muted small mb-0">Todavía no agregaste opciones a este slot.</p>';
+        return;
+    }
+
+    cont.innerHTML = ops.map((op, i) => `
+        <div class="d-flex justify-content-between align-items-center bg-light rounded p-2 mb-1">
+            <div>
+                <span class="fw-semibold">${escapeHtml(op.nombre)}</span>
+                <span class="small text-muted ms-2">SKU: ${escapeHtml(op.sku || '')}</span>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <div class="input-group input-group-sm" style="width: 130px;">
+                    <span class="input-group-text">+ Bs.</span>
+                    <input type="number" step="0.01" min="0" class="form-control input-precio-extra"
+                           value="${op.precio_extra || 0}" data-idx="${i}">
+                </div>
+                <button type="button" class="btn btn-sm btn-outline-danger btn-eliminar-modal" data-idx="${i}">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        </div>
+    `).join('');
+
+    // Bind precio_extra
+    cont.querySelectorAll('.input-precio-extra').forEach(inp => {
+        inp.addEventListener('input', function() {
+            const i = parseInt(this.dataset.idx);
+            slots[slotActivoIdx].opciones[i].precio_extra = parseFloat(this.value) || 0;
+        });
+    });
+
+    // Bind eliminar
+    cont.querySelectorAll('.btn-eliminar-modal').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const i = parseInt(this.dataset.idx);
+            slots[slotActivoIdx].opciones.splice(i, 1);
+            renderizarOpcionesDelSlotModal();
+            renderizarSlots();
+            // Refrescar búsqueda si hay término
+            if (inputBusqueda.value.trim().length >= 2) buscarVariantes();
+        });
+    });
+}
+
+// =====================================================
+// BÚSQUEDA DE VARIANTES (dentro del modal)
+// =====================================================
+inputBusqueda.addEventListener('input', function() {
+    clearTimeout(timerBusqueda);
+    const termino = this.value.trim();
+    if (termino.length < 2) {
+        resultadosDiv.innerHTML = `
+            <div class="text-center py-4 text-muted small">
+                <i class="fas fa-search display-6 d-block mb-2 opacity-50"></i>
+                Escribí al menos 2 letras para buscar
+            </div>`;
+        paginacionDiv.style.display = 'none';
+        return;
+    }
+    timerBusqueda = setTimeout(() => { paginaActual = 1; buscarVariantes(); }, 300);
+});
+
+function buscarVariantes() {
+    const termino = inputBusqueda.value.trim();
+    resultadosDiv.innerHTML = `
+        <div class="text-center py-4">
+            <div class="spinner-border spinner-border-sm text-primary" role="status"></div>
+            <span class="ms-2 small">Buscando...</span>
+        </div>`;
+
+    fetch(`${URL_BUSCAR_VARIANTES}?q=${encodeURIComponent(termino)}&page=${paginaActual}`)
+        .then(r => r.json())
+        .then(data => {
+            resultadosDiv.innerHTML = '';
+            if (!data.resultados || data.resultados.length === 0) {
+                resultadosDiv.innerHTML = `
+                    <div class="text-center py-4 text-muted small">
+                        <i class="fas fa-inbox display-6 d-block mb-2 opacity-50"></i>
+                        No se encontraron resultados
+                    </div>`;
+                paginacionDiv.style.display = 'none';
+                return;
+            }
+
+            const opsActuales = slots[slotActivoIdx].opciones;
+
+            data.resultados.forEach(item => {
+                const yaAgregado = opsActuales.some(o => o.variante_id === item.id);
+
+                const div = document.createElement('div');
+                div.className = 'resultado-item' + (yaAgregado ? ' ya-agregado' : '');
+                div.innerHTML = `
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <div class="fw-semibold">${item.texto}</div>
+                            <div class="small text-muted" style="font-family: monospace;">SKU: ${item.sku}</div>
+                        </div>
+                        <i class="fas ${yaAgregado ? 'fa-check-circle text-success' : 'fa-plus-circle text-primary'} fa-lg"></i>
+                    </div>`;
+
+                if (!yaAgregado) {
+                    div.addEventListener('click', () => agregarOpcionAlSlot(item));
+                }
+                resultadosDiv.appendChild(div);
+            });
+
+            totalPaginas = data.paginas || 1;
+            document.getElementById('btnPaginaAnterior').disabled = paginaActual <= 1;
+            document.getElementById('btnPaginaSiguiente').disabled = paginaActual >= totalPaginas;
+            document.getElementById('infoPagina').textContent =
+                `Página ${paginaActual} de ${totalPaginas} (${data.total} items)`;
+            paginacionDiv.style.display = 'flex';
+        })
+        .catch(err => {
+            console.error(err);
+            resultadosDiv.innerHTML = `<div class="text-center text-danger py-4 small">Error al buscar</div>`;
+        });
+}
+
+document.getElementById('btnPaginaAnterior').addEventListener('click', function() {
+    if (paginaActual > 1) { paginaActual--; buscarVariantes(); }
+});
+document.getElementById('btnPaginaSiguiente').addEventListener('click', function() {
+    if (paginaActual < totalPaginas) { paginaActual++; buscarVariantes(); }
+});
+
+function agregarOpcionAlSlot(item) {
+    if (slotActivoIdx === null) return;
+    const slot = slots[slotActivoIdx];
+    if (slot.opciones.some(o => o.variante_id === item.id)) return;
+
+    slot.opciones.push({
+        variante_id: item.id,
+        nombre: item.texto,
+        sku: item.sku,
+        precio_extra: 0,
+    });
+
+    renderizarOpcionesDelSlotModal();
+    renderizarSlots();
+
+    // Marcar como agregado en la lista de resultados
+    buscarVariantes();
+}
+
+// =====================================================
+// PASO 3: PRECIOS POR CANAL
+// =====================================================
+let contadorPrecios = 0;
+document.getElementById('btnAgregarPrecio').addEventListener('click', function() {
+    const tbody = document.getElementById('tbodyPrecios');
+    const sinPrecios = document.getElementById('sinPrecios');
+    if (sinPrecios) sinPrecios.remove();
+
+    const idx = contadorPrecios++;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+        <td>
+            <select name="precio_${idx}_canal" class="form-select form-select-sm">
+                <option value="">Seleccionar canal...</option>
+                {% for c in canales %}
+                    <option value="{{ c.id }}">{{ c.nombre }}</option>
+                {% endfor %}
+            </select>
+        </td>
+        <td>
+            <div class="input-group input-group-sm">
+                <span class="input-group-text">Bs.</span>
+                <input type="number" step="0.01" min="0" name="precio_${idx}_valor" class="form-control" value="0">
+            </div>
+        </td>
+        <td class="text-center">
+            <button type="button" class="btn btn-sm btn-outline-danger btn-eliminar-precio">
+                <i class="fas fa-times"></i>
+            </button>
+        </td>`;
+
+    tr.querySelector('.btn-eliminar-precio').addEventListener('click', function() {
+        tr.remove();
+        if (tbody.children.length === 0) {
+            tbody.innerHTML = `<tr id="sinPrecios"><td colspan="3" class="text-center text-muted small py-3">Sin precios por canal (se usará el precio de venta general).</td></tr>`;
+        }
+    });
+
+    tbody.appendChild(tr);
+});
+
+// =====================================================
+// SUBMIT: validar y convertir slots a inputs hidden
+// =====================================================
+document.getElementById('formCombo').addEventListener('submit', function(e) {
+    // Validaciones
+    if (slots.length === 0) {
+        e.preventDefault();
+        alert('⚠️ Tenés que agregar al menos un slot en el Paso 2.');
+        return;
+    }
+    if (slots.some(s => !s.nombre.trim())) {
+        e.preventDefault();
+        alert('⚠️ Todos los slots deben tener un nombre.');
+        return;
+    }
+    if (slots.some(s => s.opciones.length === 0)) {
+        e.preventDefault();
+        alert('⚠️ Cada slot debe tener al menos una opción elegible.');
+        return;
+    }
+
+    // Limpiar hidden previos
+    document.querySelectorAll('.input-slot-hidden').forEach(el => el.remove());
+
+    // Crear hidden inputs para el POST
+    const form = this;
+    slots.forEach((slot, i) => {
+        addHidden(form, `slot_${i}_nombre`, slot.nombre);
+        addHidden(form, `slot_${i}_tipo`, slot.tipo || '');
+        addHidden(form, `slot_${i}_cantidad`, slot.cantidad || 1);
+        addHidden(form, `slot_${i}_orden`, i);
+
+        slot.opciones.forEach((op, j) => {
+            addHidden(form, `slot_${i}_opcion_${j}_variante_id`, op.variante_id);
+            addHidden(form, `slot_${i}_opcion_${j}_precio_extra`, op.precio_extra || 0);
+        });
+    });
+});
+
+function addHidden(form, name, value) {
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = name;
+    input.value = value;
+    input.className = 'input-slot-hidden';
+    form.appendChild(input);
+}
+
+function escapeHtml(s) {
+    return String(s || '').replace(/[&<>"']/g, c => ({
+        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+    })[c]);
+}
+
+// Render inicial
+renderizarSlots();
+</script>
+
+{% endblock %}

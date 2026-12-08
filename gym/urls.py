@@ -85,9 +85,13 @@ urlpatterns = [
     
     path('combos/', views.lista_combos, name='lista_combos'),
     path('crear-combo/', views.crear_combo, name='crear_combo'),
-    path('api/productos-genericos/', views.obtener_productos_genericos, name='obtener_productos_genericos'),
-    path('api/productos-definidos/', views.obtener_productos_definidos, name='obtener_productos_definidos'),
-    
+    path('combos/editar/<int:combo_id>/', views.editar_combo, name='editar_combo'),
+    path('combos/anular/', views.anular_combo, name='anular_combo'),
+    path('api/buscar-variantes-pack/', views.buscar_variantes_pack, name='buscar_variantes_pack'),
+    path('api/obtener-detalle-pack/<int:variante_id>/', views.obtener_detalle_pack, name='obtener_detalle_pack'),
+    # API para el modal del POS
+    path('api/combo/<int:variante_id>/slots/', views.api_combo_slots, name='api_combo_slots'),
+
     path('reportes/kardex/', views.reporte_kardex, name='reporte_kardex'),
     path('api/reporte-kardex/', views.api_reporte_kardex, name='api_reporte_kardex'),
     path('api/buscar-productos/', views.api_buscar_productos, name='api_buscar_productos'),

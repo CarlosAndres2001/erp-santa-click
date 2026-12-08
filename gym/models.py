@@ -374,24 +374,63 @@ class ProductoVariante(models.Model):
         return None
     
 class DetallePack(models.Model):
-    producto_padre = models.ForeignKey(ProductoVariante, on_delete=models.CASCADE, related_name='padre_packs')
-    producto_variante = models.ForeignKey(ProductoVariante, on_delete=models.PROTECT, null=True, blank=True)
-    producto = models.ForeignKey(Producto, on_delete=models.PROTECT, null=True, blank=True)
+    TIPO_CHOICES = [
+        ('definido', 'Definido (variante fija)'),
+        ('generico', 'Genérico (variante al vender)'),
+    ]
+
+    producto_padre = models.ForeignKey(ProductoVariante,on_delete=models.CASCADE,related_name='padre_packs')
+    tipo_componente = models.CharField(max_length=20,choices=TIPO_CHOICES,default='definido',help_text="Definido: la variante ya está fija. Genérico: se elige al vender.")
+    producto_variante = models.ForeignKey(ProductoVariante,on_delete=models.PROTECT, null=True,blank=True,related_name='como_componente_pack')
+    producto = models.ForeignKey( Producto,on_delete=models.PROTECT,null=True,blank=True,related_name='como_componente_pack')
     cantidad = models.DecimalField(max_digits=10, decimal_places=2, default=1)
-    costo_unitario = models.DecimalField(max_digits=10, decimal_places=2, default=0)  # costo interno del producto en el pack
+    costo_unitario = models.DecimalField(max_digits=10, decimal_places=2, default=0,help_text="Costo referencial del componente dentro del pack")
+
     class Meta:
         db_table = 'detalle_pack'
+
     def __str__(self):
-        nombre_item = ""
-        if self.producto_variante:
+        if self.tipo_componente == 'definido' and self.producto_variante:
             nombre_item = str(self.producto_variante)
         elif self.producto:
-            nombre_item = self.producto.nombre
+            nombre_item = f"{self.producto.nombre} (elegir variante)"
         else:
             nombre_item = "Sin definir"
-            
-        return f"{self.cantidad} x {nombre_item} en {self.producto_padre.nombre_variante}"
 
+        return f"{self.cantidad} x {nombre_item} en {self.producto_padre.nombre_variante}"
+    
+class ComboSlot(models.Model):
+    combo = models.ForeignKey(ProductoVariante, on_delete=models.CASCADE, related_name='slots', help_text="Variante padre que representa el combo")
+    nombre = models.CharField(max_length=100)          # "Plato principal", "Bebida", "Talla", "Color", "Herramienta"
+    tipo = models.CharField(max_length=50, blank=True, default='')  # libre: "plato", "bebida", "talla", etc.
+    cantidad = models.PositiveIntegerField(default=1)  # cuántas unidades elegir
+    orden = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'combo_slot'
+        ordering = ['orden', 'id']
+
+    def __str__(self):
+        return f"{self.combo} - {self.nombre} (x{self.cantidad})"
+    
+class ComboSlotOpcion(models.Model):
+    slot = models.ForeignKey(ComboSlot, on_delete=models.CASCADE, related_name='opciones')
+    variante = models.ForeignKey(ProductoVariante, on_delete=models.CASCADE, related_name='como_opcion_combo')
+    precio_extra = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'combo_slot_opcion'
+        unique_together = ('slot', 'variante')
+
+    def __str__(self):
+        return f"{self.slot.nombre} → {self.variante}"
+    
 #========================================
 # Receta y DetalleReceta
 #========================================
