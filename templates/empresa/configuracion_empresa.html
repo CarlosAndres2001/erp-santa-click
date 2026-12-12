@@ -316,10 +316,30 @@
                                        id="mostrar_productos_top" {% if config.cierre_caja.mostrar_productos_top %}checked{% endif %}>
                                 <label class="form-check-label" for="mostrar_productos_top">Productos más vendidos</label>
                             </div>
-                            <div class="form-check form-switch">
+                            <div class="form-check form-switch mb-2">
                                 <input class="form-check-input" type="checkbox" name="mostrar_clientes_atendidos"
                                        id="mostrar_clientes_atendidos" {% if config.cierre_caja.mostrar_clientes_atendidos %}checked{% endif %}>
                                 <label class="form-check-label" for="mostrar_clientes_atendidos">Clientes atendidos</label>
+                            </div>
+
+                            <hr class="my-3">
+
+                            <p class="grupo-titulo mb-2">
+                                <i class="bi bi-cash-stack me-1"></i> Caja chica
+                            </p>
+                            <div class="form-check form-switch">
+                                <input class="form-check-input" type="checkbox"
+                                       name="incluir_caja_chica_en_efectivo"
+                                       id="incluir_caja_chica_en_efectivo"
+                                       {% if config.cierre_caja.incluir_caja_chica_en_efectivo %}checked{% endif %}>
+                                <label class="form-check-label" for="incluir_caja_chica_en_efectivo">
+                                    <strong>Incluir caja chica en el efectivo esperado</strong>
+                                    <br>
+                                    <small class="text">
+                                        Si está activo, el cajero declara el <strong>TOTAL FÍSICO</strong> contado (incluye caja chica).
+                                        Si no, declara el <strong>NETO</strong> (sin caja chica).
+                                    </small>
+                                </label>
                             </div>
                         </div>
                     </div>

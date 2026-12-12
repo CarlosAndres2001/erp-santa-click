@@ -193,6 +193,7 @@
                         <tr>
                             <th class="py-3 px-3">#</th>
                             <th class="py-3">Fecha</th>
+                            <th># Orden Turno</th>
                             <th class="py-3">Cliente</th>
                             <th class="py-3">Canal</th>
                             <th class="py-3">Vendedor</th>
@@ -212,6 +213,7 @@
                                     <small class="text-muted">{{ v.fecha|date:"H:i" }}</small>
                                 </div>
                             </td>
+                            <td class="fw-bold px-3">{{ v.numero_orden }}</td>
                             <td>
                                 <div class="d-flex align-items-center">
                                     <i class="bi bi-person-circle me-2 text-secondary"></i>

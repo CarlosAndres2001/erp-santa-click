@@ -326,9 +326,27 @@
         ===================================================== */
 
         .acciones {
-            width: 80mm;
-            max-width: 100%;
-            margin: 15px auto 0;
+            position: fixed;
+            right: 20px;
+            top: 50%;
+            transform: translateY(+50%);
+            width: 220px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            z-index: 100;
+        }
+
+        /* En pantallas chicas (mobile/tablet) → abajo, full width */
+        @media (max-width: 900px) {
+            .acciones {
+                position: static;
+                transform: none;
+                width: 80mm;
+                max-width: 100%;
+                margin: 15px auto 0;
+                flex-direction: column;
+            }
         }
 
         .btn-print {
@@ -392,7 +410,56 @@
             }
         }
 
+        .btn-print,
+        .btn-accion {
+            width: 100%;
+            padding: 11px;
+            border: none;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 700;
+            cursor: pointer;
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 8px;
+            transition: background 0.15s, transform 0.1s;
+        }
 
+        .btn-print {
+            background: #111;
+            color: #fff;
+        }
+        .btn-print:hover {
+            background: #333;
+        }
+
+        .btn-accion--green {
+            background: #16a34a;
+            color: #fff;
+        }
+        .btn-accion--green:hover {
+            background: #15803d;
+        }
+
+        .btn-accion--blue {
+            background: #2563eb;
+            color: #fff;
+        }
+        .btn-accion--blue:hover {
+            background: #1d4ed8;
+        }
+
+        .btn-accion--ghost {
+            background: #fff;
+            color: #111;
+            border: 1px solid #ccc;
+        }
+        .btn-accion--ghost:hover {
+            background: #f2f2f2;
+        }
         /* =====================================================
            OPCIONAL: IMPRESORA DE 58MM
            Si alguna vez usas 58mm, descomenta esto:
@@ -466,9 +533,21 @@
     <div class="separador"></div>
 
     <div class="info">
+        <div class="info-row">
+            <span class="info-label">FECHA APERTURA:</span>
+            <span class="info-value">
+                {{ caja_turno.fecha_apertura|date:"d/m/Y H:i" }}
+            </span>
+        </div>
 
         <div class="info-row">
-            <span class="info-label">N° TURNO:</span>
+            <span class="info-label">FECHA CIERRE:</span>
+            <span class="info-value">
+                {{ caja_turno.fecha_cierre|date:"d/m/Y H:i" }}
+            </span>
+        </div>
+        <div class="info-row">
+            <span class="info-label">N° CAJA:</span>
             <span class="info-value">#{{ caja_turno.id }}</span>
         </div>
 
@@ -482,16 +561,10 @@
         {% endif %}
 
         <div class="info-row">
-            <span class="info-label">APERTURA:</span>
+            <span class="info-label">CAJA CHICA:</span>
             <span class="info-value">
-                {{ caja_turno.fecha_apertura|date:"d/m/Y H:i" }}
-            </span>
-        </div>
-
-        <div class="info-row">
-            <span class="info-label">CIERRE:</span>
-            <span class="info-value">
-                {{ caja_turno.fecha_cierre|date:"d/m/Y H:i" }}
+                Bs. {{ caja_turno.cajachica_apertura|floatformat:2 }}
+                {% if incluir_caja_chica %}(incluida en efectivo){% else %}(no incluida){% endif %}
             </span>
         </div>
 
@@ -539,6 +612,11 @@
 
                 <td class="metodo-nombre">
                     {{ item.metodo_pago.nombre }}
+                    {% if item.caja_chica_metodo > 0 %}
+                    <br><small style="font-size:7px;color:#0d6efd;">
+                        +Bs {{ item.caja_chica_metodo|floatformat:2 }} caja chica
+                    </small>
+                    {% endif %}
                 </td>
 
                 {% if config_cierre.ticket_mostrar_montos_esperados %}
@@ -582,6 +660,13 @@
         </tbody>
 
     </table>
+
+    {% if incluir_caja_chica and caja_turno.cajachica_apertura > 0 %}
+    <div style="font-size:8px;text-align:center;color:#666;margin-top:4px;line-height:1.3;">
+        * El efectivo del sistema incluye la caja chica de Bs {{ caja_turno.cajachica_apertura|floatformat:2 }}.
+        El declarado es el total físico contado en caja.
+    </div>
+    {% endif %}
 
     <!-- =====================================================
          TOTALES
@@ -700,22 +785,25 @@
 
 
 <!-- =====================================================
-     ACCIONES
+     ACCIONES (a la izquierda del ticket, en desktop)
 ===================================================== -->
 
 <div class="acciones no-print">
-
     <button
         type="button"
         class="btn-print"
         onclick="window.print()">
-
-        IMPRIMIR TICKET
-
+        <i class="fas fa-print"></i> IMPRIMIR TICKET
     </button>
 
-</div>
+    <a href="{% url 'abrir_caja' %}" class="btn-accion btn-accion--green">
+        <i class="fas fa-lock-open"></i> ABRIR NUEVA CAJA
+    </a>
 
+    <a href="{% url 'reporte_cajas' %}" class="btn-accion btn-accion--blue">
+        <i class="fas fa-chart-bar"></i> VER REPORTE DE CAJAS
+    </a>
+</div>
 
 </body>
 </html>

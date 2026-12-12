@@ -7,38 +7,38 @@
     <title>Ticket #{{ venta.id }}</title>
 <style>
     *{margin:0;padding:0;box-sizing:border-box}
-    body{font-family:'Courier New',monospace;font-size:13px;background:#f0f0f0;display:flex;justify-content:center;padding:20px}
+    body{font-family:'Arial',monospace;font-size:11px;background:#f0f0f0;display:flex;justify-content:center;padding:20px}
     .ticket{width:300px;background:white;padding:10px 14px;line-height:1.2;border:1px solid #ddd}
     
     .header{text-align:center;border-bottom:2px solid #000;padding-bottom:5px;margin-bottom:5px}
-    .header .nombre{font-size:18px;font-weight:bold;text-transform:uppercase;letter-spacing:1px}
-    .header .direccion{font-size:10px;color:#000;margin-top:2px;font-weight:bold}
-    .header .badge{font-size:10px;background:#000;color:#fff;padding:2px 12px;display:inline-block;margin-top:3px;letter-spacing:1px;font-weight:bold}
-    .header .venta-info{display:flex;justify-content:space-between;margin-top:4px;font-size:12px;font-weight:bold;border-top:1px dashed #000;padding-top:4px}
+    .header .nombre{font-size:20px;font-weight:bold;text-transform:uppercase;letter-spacing:1px}
+    .header .direccion{font-size:8px;color:#000;margin-top:2px;font-weight:bold}
+    .header .badge{font-size:8px;background:#000;color:#fff;padding:2px 12px;display:inline-block;margin-top:3px;letter-spacing:1px;font-weight:bold}
+    .header .venta-info{display:flex;justify-content:space-between;margin-top:4px;font-size:16px;font-weight:bold;border-top:1px dashed #000;padding-top:4px}
     
     .cliente-info{border-bottom:1px dashed #000;padding-bottom:3px;margin-bottom:3px}
-    .cliente-row{display:flex;justify-content:space-between;padding:1px 0;font-size:11px}
+    .cliente-row{display:flex;justify-content:space-between;padding:1px 0;font-size:9px}
     .cliente-row .label{color:#000;font-weight:bold}
     .cliente-row .value{font-weight:bold;color:#000}
     
     .productos{width:100%;border-collapse:collapse;margin:4px 0}
-    .productos th{font-size:9px;text-transform:uppercase;letter-spacing:.5px;border-bottom:3px solid #000;border-top:1px solid #000;padding:4px 5px;text-align:center;color:#000;font-weight:bold}
+    .productos th{font-size:8px;text-transform:uppercase;letter-spacing:.5px;border-bottom:3px solid #000;border-top:1px solid #000;padding:4px 5px;text-align:center;color:#000;font-weight:bold}
     .productos th:first-child{text-align:left}
     .productos th:last-child{text-align:right}
-    .productos td{padding:4px 5px;vertical-align:top;border-bottom:1px solid #000;font-size:11px;color:#000;font-weight:bold}
+    .productos td{padding:4px 5px;vertical-align:top;border-bottom:1px solid #000;font-size:9px;color:#000;font-weight:bold}
     .productos td:first-child{text-align:left}
     .productos td:last-child{text-align:right;font-weight:bold}
     .productos td:nth-child(2),.productos td:nth-child(3),.productos td:nth-child(4){text-align:center}
-    .productos .nombre{font-weight:bold;font-size:12px;word-wrap:break-word;white-space:normal;max-width:120px;color:#000}
+    .productos .nombre{font-weight:bold;font-size:9px;word-wrap:break-word;white-space:normal;max-width:120px;color:#000}
     .productos .componentes{font-size:9px;color:#000;padding-left:10px;line-height:1.2;margin-top:2px;font-weight:bold}
     
     .totales{border-top:2px solid #000;padding-top:3px;margin-top:3px}
-    .total-row{display:flex;justify-content:space-between;padding:2px 0;font-size:11px}
+    .total-row{display:flex;justify-content:space-between;padding:2px 0;font-size:9px}
     .total-row .label{color:#000;font-weight:bold}
     .total-row .value{font-weight:bold;color:#000}
     .total-row.descuento .value{color:#000;font-weight:bold}
-    .total-row.grand-total{border-top:2px solid #000;padding-top:3px;margin-top:2px;font-size:15px;font-weight:bold}
-    .total-row.grand-total .value{font-size:16px;color:#000;font-weight:bold}
+    .total-row.grand-total{border-top:2px solid #000;padding-top:3px;margin-top:2px;font-size:13px;font-weight:bold}
+    .total-row.grand-total .value{font-size:13px;color:#000;font-weight:bold}
     
     .pagos{border-top:1px dashed #000;padding-top:3px;margin-top:3px}
     .pagos .titulo{font-size:9px;font-weight:bold;color:#000;text-transform:uppercase;letter-spacing:.5px;margin-bottom:2px}
@@ -49,7 +49,7 @@
     .obs .label{font-weight:bold;color:#000}
     
     .footer{border-top:2px solid #000;padding-top:4px;margin-top:4px;text-align:center;font-size:10px;color:#000;font-weight:bold}
-    .footer .gracias{font-size:14px;font-weight:bold;color:#000;letter-spacing:1px}
+    .footer .gracias{font-size:11px;font-weight:bold;color:#000;letter-spacing:1px}
     .footer .sub{font-size:9px;color:#000;margin-top:1px;font-weight:bold}
     
     .print-actions{position:fixed;bottom:20px;right:20px;display:flex;gap:8px;flex-direction:column;z-index:1000}
@@ -86,12 +86,19 @@
         {% endif %}
         <div class="badge">COMPROBANTE VENTA</div>
         <div class="venta-info">
-            <span>N°: #{{ venta.id|stringformat:"06d" }}</span>
+           
+            <span>N° Orden: #{{ venta.numero_orden }}</span>
             <span>{{ venta.fecha|date:"d/m/Y H:i" }}</span>
         </div>
     </div>
 
     <div class="cliente-info">
+        <div class="cliente-row">
+            <span class="label">N° VENTA:</span>
+            <span>N°: #{{ venta.id|stringformat:"06d" }}</span>
+            
+
+        </div>
         <div class="cliente-row">
             <span class="label">CLIENTE:</span>
             <span class="value">

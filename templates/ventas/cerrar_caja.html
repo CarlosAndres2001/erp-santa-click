@@ -133,6 +133,40 @@
 
 
         <!-- ===================================================== -->
+        <!-- CAJA CHICA DE APERTURA -->
+        <!-- ===================================================== -->
+
+        <div class="card nexus-card shadow-sm mb-4 border-info">
+            <div class="card-body">
+                <div class="d-flex align-items-start gap-3">
+                    <div class="metodo-icon" style="background: rgba(13,110,253,.12); color:#0d6efd;">
+                        <i class="bi bi-cash-stack"></i>
+                    </div>
+                    <div class="flex-grow-1">
+                        <h6 class="mb-1 fw-bold">💰 Caja chica de apertura (EFECTIVO)</h6>
+                        <h4 class="mb-2 fw-bold text-primary">
+                            Bs. {{ caja_turno.cajachica_apertura|floatformat:2 }}
+                        </h4>
+                        {% if incluir_caja_chica %}
+                        <small class="text-info">
+                            <i class="bi bi-info-circle"></i>
+                            Este monto <strong>se suma al efectivo esperado</strong>.
+                            Declará el <strong>TOTAL FÍSICO</strong> contado en caja (incluye la caja chica).
+                        </small>
+                        {% else %}
+                        <small class="text-warning">
+                            <i class="bi bi-exclamation-triangle"></i>
+                            Este monto <strong>NO se suma al sistema</strong>.
+                            Declará el <strong>NETO</strong> (sin caja chica).
+                        </small>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- ===================================================== -->
         <!-- ARQUEO POR MÉTODO DE PAGO -->
         <!-- ===================================================== -->
 
@@ -219,6 +253,13 @@
                                                 {{ item.metodo_pago.nombre }}
                                             </div>
 
+                                            {% if item.caja_chica_metodo > 0 %}
+                                            <small class="text-info d-block">
+                                                <i class="bi bi-plus-circle"></i>
+                                                + Caja chica Bs. {{ item.caja_chica_metodo|floatformat:2 }}
+                                            </small>
+                                            {% endif %}
+
                                             {% if item.metodo_pago.descripcion %}
                                             <small class="texto-suave">
                                                 {{ item.metodo_pago.descripcion }}
@@ -262,6 +303,12 @@
                                         data-monto="{{ item.monto_sistema }}">
                                         {{ item.monto_sistema|floatformat:2 }}
                                     </span>
+                                    {% if item.caja_chica_metodo > 0 %}
+                                    <br>
+                                    <small class="text-info" style="font-size:.65rem;">
+                                        incluye caja chica
+                                    </small>
+                                    {% endif %}
                                 </td>
                                 {% endif %}
 
@@ -279,7 +326,7 @@
                                             class="form-control nexus-input monto-declarado"
                                             data-sistema="{{ item.monto_sistema }}"
                                             data-metodo="{{ item.metodo_pago.nombre }}"
-                                            value="0.00"
+                                            value="{{ item.monto_sistema|floatformat:2 }}"
                                             required
                                             placeholder="0.00">
                                     </div>

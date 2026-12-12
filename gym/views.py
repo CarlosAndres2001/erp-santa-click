@@ -17,6 +17,7 @@ import openpyxl
 from sympy import Sum
 from django.core.paginator import Paginator
 from django.utils.dateparse import parse_date
+from django.db.models import Max
 from django.conf import settings 
 from .models import (
     Almacen, ArqueoCaja, ComboSlot, ComboSlotOpcion, ConfiguracionEmpresa, DetallePack, IngresoMonetario, Kardex, MetodoPago, Modulo, MovimientoCaja, PagoVenta, PermisoRol, ProductoVariante, Rol, PlanEmpresa, Empresa, Sucursal, TipoProducto, Usuario, CanalVenta, UnidadMedida, Category,
@@ -419,6 +420,7 @@ def configuracion_empresa(request):
                 'ticket_mostrar_diferencia': request.POST.get('ticket_mostrar_diferencia') == 'on',
                 'ticket_mostrar_observaciones': request.POST.get('ticket_mostrar_observaciones') == 'on',
                 'ticket_mostrar_firma': request.POST.get('ticket_mostrar_firma') == 'on',
+                'incluir_caja_chica_en_efectivo': request.POST.get('incluir_caja_chica_en_efectivo') == 'on',
             }
 
         elif tab == 'ticket':
@@ -3344,6 +3346,16 @@ def cerrar_caja(request):
         return redirect('abrir_caja')
 
     # ==========================================================
+    # CONFIGURACIÓN
+    # ==========================================================
+    config = ConfiguracionEmpresa.get_for_empresa(usuario.fk_empresa)
+    config_cierre = config.cierre_caja or {}
+    incluir_caja_chica = config_cierre.get('incluir_caja_chica_en_efectivo', True)
+
+    def es_metodo_efectivo(metodo):
+        return 'efectivo' in (metodo.nombre or '').lower()
+
+    # ==========================================================
     # CALCULAR LOS MONTOS DEL SISTEMA POR MÉTODO DE PAGO
     # ==========================================================
 
@@ -3387,20 +3399,32 @@ def cerrar_caja(request):
         )['total'] or Decimal('0')
 
         # ------------------------------------------------------
-        # TOTAL TEÓRICO DEL MÉTODO
+        # TOTAL TEÓRICO DEL MÉTODO (SIN caja chica)
         # ------------------------------------------------------
-        monto_sistema = (
+        monto_sistema_base = (
             total_ventas
             + total_ingresos
             - total_egresos
         )
+
+        # ------------------------------------------------------
+        # CAJA CHICA (solo efectivo, si config lo permite)
+        # ------------------------------------------------------
+        caja_chica_metodo = Decimal('0')
+        if incluir_caja_chica and es_metodo_efectivo(metodo):
+            caja_chica_metodo = caja_turno.cajachica_apertura or Decimal('0')
+
+        monto_sistema = monto_sistema_base + caja_chica_metodo
 
         arqueos.append({
             'metodo_pago': metodo,
             'total_ventas': total_ventas,
             'total_ingresos': total_ingresos,
             'total_egresos': total_egresos,
+            'monto_sistema_base': monto_sistema_base,
+            'caja_chica_metodo': caja_chica_metodo,
             'monto_sistema': monto_sistema,
+            'es_efectivo': es_metodo_efectivo(metodo),
         })
 
     # ==========================================================
@@ -3464,9 +3488,6 @@ def cerrar_caja(request):
 
                 # ----------------------------------------------
                 # GUARDAR CAMPOS GENERALES DE CAJA
-                # Estos campos todavía existen por compatibilidad
-                # con los datos antiguos.
-                # NO se utilizan para calcular el cierre nuevo.
                 # ----------------------------------------------
 
                 caja_turno.monto_cierre = total_declarado
@@ -3493,24 +3514,28 @@ def cerrar_caja(request):
 
             messages.success(request,'Caja cerrada correctamente.')
 
-            #return redirect('abrir_caja')
             return redirect('ticket_cierre_caja', turno_id=caja_turno.id)
 
-        except ValueError as e: messages.error(request,str(e))
+        except ValueError as e:
+            messages.error(request,str(e))
 
         except Exception as e:
-
             messages.error(request,f'No se pudo cerrar la caja: {str(e)}')
 
     # ==========================================================
     # TOTAL GENERAL PARA MOSTRAR EN EL TEMPLATE
     # ==========================================================
 
-    total_sistema = sum((item['monto_sistema']for item in arqueos),Decimal('0.00'))
-    # Obtener configuración de empresa
-    config = ConfiguracionEmpresa.get_for_empresa(usuario.fk_empresa)
-    return render(request,'ventas/cerrar_caja.html',{'caja_turno': caja_turno,'arqueos': arqueos,'total_sistema': total_sistema,'config_cierre': config.cierre_caja, })
+    total_sistema = sum((item['monto_sistema'] for item in arqueos), Decimal('0.00'))
 
+    return render(request,'ventas/cerrar_caja.html',{
+        'caja_turno': caja_turno,
+        'arqueos': arqueos,
+        'total_sistema': total_sistema,
+        'config_cierre': config_cierre,
+        'incluir_caja_chica': incluir_caja_chica,
+    })
+    
 def obtener_monto_declarado(caja_turno, metodo_pago):
     """Función para obtener el monto declarado de un arqueo de caja"""
     try:
@@ -3534,10 +3559,22 @@ def ticket_cierre_caja(request, turno_id):
         CajaTurno,
         id=turno_id,
         sucursal=sucursal,
-        estado='CERRADA'  # Asegurar que esté cerrado
+        estado='CERRADA'
     )
     
-    # Obtener todos los métodos de pago de la empresa
+    # ==========================================================
+    # CONFIGURACIÓN
+    # ==========================================================
+    config = ConfiguracionEmpresa.get_for_empresa(usuario.fk_empresa)
+    config_cierre = config.cierre_caja or {}
+    incluir_caja_chica = config_cierre.get('incluir_caja_chica_en_efectivo', True)
+    
+    def es_metodo_efectivo(metodo):
+        return 'efectivo' in (metodo.nombre or '').lower()
+    
+    # ==========================================================
+    # MÉTODOS DE PAGO
+    # ==========================================================
     metodos_pago = MetodoPago.objects.filter(
         empresa=sucursal.fk_empresa,
         estado=True
@@ -3546,6 +3583,9 @@ def ticket_cierre_caja(request, turno_id):
     arqueos = []
     total_sistema = Decimal('0.00')
     total_declarado = Decimal('0.00')
+    total_ventas_general = Decimal('0.00')
+    total_ingresos_general = Decimal('0.00')
+    total_egresos_general = Decimal('0.00')
     
     for metodo in metodos_pago:
         
@@ -3576,10 +3616,17 @@ def ticket_cierre_caja(request, turno_id):
             total=Sum('monto')
         )['total'] or Decimal('0.00')
         
-        # MONTO SISTEMA = Ventas + Ingresos - Egresos
-        monto_sistema = total_ventas + total_ingresos - total_egresos
+        # MONTO SISTEMA BASE (sin caja chica)
+        monto_sistema_base = total_ventas + total_ingresos - total_egresos
         
-        # ✅ OBTENER MONTO DECLARADO DEL ARQUEO
+        # CAJA CHICA (solo efectivo, si config lo permite)
+        caja_chica_metodo = Decimal('0')
+        if incluir_caja_chica and es_metodo_efectivo(metodo):
+            caja_chica_metodo = caja_turno.cajachica_apertura or Decimal('0')
+        
+        monto_sistema = monto_sistema_base + caja_chica_metodo
+        
+        # MONTO DECLARADO DEL ARQUEO
         try:
             arqueo = ArqueoCaja.objects.get(
                 caja_turno=caja_turno,
@@ -3591,32 +3638,47 @@ def ticket_cierre_caja(request, turno_id):
         
         total_sistema += monto_sistema
         total_declarado += monto_declarado
+        total_ventas_general += total_ventas
+        total_ingresos_general += total_ingresos
+        total_egresos_general += total_egresos
         
         arqueos.append({
             'metodo_pago': metodo,
             'total_ventas': total_ventas,
             'total_ingresos': total_ingresos,
             'total_egresos': total_egresos,
+            'monto_sistema_base': monto_sistema_base,
+            'caja_chica_metodo': caja_chica_metodo,
             'monto_sistema': monto_sistema,
             'monto_declarado': monto_declarado,
             'diferencia': monto_declarado - monto_sistema,
+            'es_efectivo': es_metodo_efectivo(metodo),
         })
+    
+    # Cantidad de ventas del turno
+    cantidad_ventas = Venta.objects.filter(
+        caja_turno=caja_turno, is_active=True
+    ).count()
     
     # Diferencia total
     diferencia_total = total_declarado - total_sistema
-    # Obtener configuración de empresa
-    config = ConfiguracionEmpresa.get_for_empresa(usuario.fk_empresa)
+    
     context = {
         'caja_turno': caja_turno,
         'arqueos': arqueos,
         'total_sistema': total_sistema,
         'total_declarado': total_declarado,
         'diferencia_total': diferencia_total,
+        'total_ventas_general': total_ventas_general,
+        'total_ingresos_general': total_ingresos_general,
+        'total_egresos_general': total_egresos_general,
+        'cantidad_ventas': cantidad_ventas,
         'sucursal': sucursal,
         'usuario': usuario,
         'now': timezone.now(),
-        'config_cierre': config.cierre_caja,   # ← NUEVA
-        'config_ticket': config.ticket,        # ← NUEVA
+        'config_cierre': config_cierre,
+        'config_ticket': config.ticket,
+        'incluir_caja_chica': incluir_caja_chica,
     }
     
     return render(request, 'ventas/ticket_cierre_caja.html', context)
@@ -5064,7 +5126,17 @@ def crear_venta(request):
                 # ====================================================
                 # CAJA TURNO ACTIVA
                 # ====================================================
-                caja_turno = CajaTurno.objects.filter(sucursal=sucursal, usuario=usuario, is_active=True, fecha_cierre__isnull=True).first()
+                """caja_turno = CajaTurno.objects.filter(sucursal=sucursal, usuario=usuario, is_active=True, fecha_cierre__isnull=True).first()
+
+                if not caja_turno:
+                    return JsonResponse({
+                        'ok': False,
+                        'error': 'No hay caja turno activa'
+                    }, status=400)"""
+                    
+                caja_turno = CajaTurno.objects.select_for_update().filter(
+                    sucursal=sucursal, usuario=usuario, is_active=True, fecha_cierre__isnull=True
+                ).first()
 
                 if not caja_turno:
                     return JsonResponse({
@@ -5072,6 +5144,13 @@ def crear_venta(request):
                         'error': 'No hay caja turno activa'
                     }, status=400)
 
+                # Calcular número de orden dentro del turno
+                ultimo_orden = (
+                    Venta.objects
+                    .filter(caja_turno=caja_turno)
+                    .aggregate(max_orden=Max('numero_orden'))['max_orden']
+                ) or 0
+                numero_orden = ultimo_orden + 1
                 # ====================================================
                 # CREAR VENTA
                 # ====================================================
@@ -5089,6 +5168,7 @@ def crear_venta(request):
                     telefono_entrega=telefono_entrega,
                     fecha=timezone.now(),
                     observaciones=observaciones,
+                    numero_orden=numero_orden,
                 )
 
                 venta.save()

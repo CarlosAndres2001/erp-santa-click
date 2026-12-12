@@ -880,8 +880,10 @@ class Venta(models.Model):
     motivo_anulacion = models.TextField(blank=True, null=True)
     observaciones = models.TextField(blank=True, null=True) 
     estado_venta = models.CharField(max_length=20, default='Registrado')  # pendiente, pagada, anulada
+    numero_orden = models.PositiveIntegerField(null=True, blank=True, help_text="Número de orden dentro del turno de caja (reinicia por turno)")
     class Meta:
         db_table = 'venta'
+        unique_together = [('caja_turno', 'numero_orden')]
 
 class DetalleVenta(models.Model):
     venta = models.ForeignKey(Venta, on_delete=models.CASCADE, related_name='detalles')
@@ -1205,6 +1207,7 @@ class ConfiguracionEmpresa(models.Model):
         'mostrar_anuladas': False,
         'mostrar_productos_top': False,
         'mostrar_clientes_atendidos': False,
+        'incluir_caja_chica_en_efectivo': True,   # ← NUEVO
         # Ticket
         'ticket_mostrar_total_ventas': True,
         'ticket_mostrar_desglose_pagos': True,
@@ -1240,26 +1243,26 @@ class ConfiguracionEmpresa(models.Model):
     # =====================================================
     @classmethod
     def get_for_empresa(cls, empresa):
-        """Devuelve la config, creándola con defaults si no existe."""
+        """Devuelve la config, creándola con defaults si no existe.
+        Mergea defaults nuevos en configs existentes (sin migración).
+        """
         obj, created = cls.objects.get_or_create(fk_empresa=empresa)
 
-        # Asegurar defaults en cada módulo
         cambios = False
-        if not obj.ventas:
-            obj.ventas = cls.DEFAULT_VENTAS.copy()
-            cambios = True
-        if not obj.compras:
-            obj.compras = cls.DEFAULT_COMPRAS.copy()
-            cambios = True
-        if not obj.cierre_caja:
-            obj.cierre_caja = cls.DEFAULT_CIERRE_CAJA.copy()
-            cambios = True
-        if not obj.ticket:
-            obj.ticket = cls.DEFAULT_TICKET.copy()
-            cambios = True
-        if not obj.sistema:
-            obj.sistema = cls.DEFAULT_SISTEMA.copy()
-            cambios = True
+
+        for modulo, defaults in [
+            ('ventas', cls.DEFAULT_VENTAS),
+            ('compras', cls.DEFAULT_COMPRAS),
+            ('cierre_caja', cls.DEFAULT_CIERRE_CAJA),
+            ('ticket', cls.DEFAULT_TICKET),
+            ('sistema', cls.DEFAULT_SISTEMA),
+        ]:
+            actual = getattr(obj, modulo) or {}
+            for key, val in defaults.items():
+                if key not in actual:
+                    actual[key] = val
+                    cambios = True
+            setattr(obj, modulo, actual)
 
         if created or cambios:
             obj.save()
