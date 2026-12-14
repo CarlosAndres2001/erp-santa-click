@@ -6,7 +6,7 @@
                 aria-expanded="false" aria-controls="collapse{{ padre.id }}"
                 data-nombre="{{ padre.nombre }}"
                 style="background: var(--bg-card); color: var(--text-main); border-radius: var(--radius); border: 1px solid var(--border);">
-            <i class="{{ padre.icono }} me-3" style="color: var(--primary); width: 20px;"></i>
+            <i class="{{ padre.icono }} me-3" style="color: var(--accent); width: 20px;"></i>
             <span class="menu-text" style="font-weight: 500; font-size: 0.9rem;">{{ padre.nombre }}</span>
         </button>
     </h2>
@@ -19,8 +19,8 @@
                         <a href="{% url hijo.codigo %}" 
                            class="list-group-item list-group-item-action border-0 ps-3 py-2 submenu-link"
                            data-nombre="{{ hijo.nombre }}"
-                           style="background: var(--bg-dark); color: var(--text-muted); font-size: 0.85rem; transition: var(--transition);">
-                            <i class="{{ hijo.icono }} me-2" style="font-size: 0.8rem;"></i>
+                           style="background: var(--bg-sidebar); color: var(--text-muted); font-size: 0.85rem; transition: var(--transition);">
+                            <i class="{{ hijo.icono }} me-2" style="font-size: 0.8rem; color: var(--accent);"></i>
                             <span class="menu-text">{{ hijo.nombre }}</span>
                         </a>
                     {% endif %}
@@ -35,9 +35,13 @@
     /* Ajustes específicos para que use tus variables de base.css */
     .accordion-button:not(.collapsed) {
         background-color: var(--bg-card) !important;
+        color: var(--secondary) !important;
+        border-color: var(--secondary) !important;
+        box-shadow: none;    .list-group-item-action:hover {
+        background-color: var(--bg-sidebar) !important;
         color: var(--primary) !important;
-        border-color: var(--primary) !important;
-        box-shadow: none;
+        padding-left: calc(0.8rem + 0.3rem) !important;
+    }
     }
 
     /* Quitar el icono de flecha azul de Bootstrap por defecto y usar uno más sutil */
@@ -49,14 +53,13 @@
     /* Efecto hover en los sub-elementos usando tu color primario */
     .list-group-item-action:hover {
         background-color: var(--bg-sidebar) !important;
-        color: var(--primary) !important;
-        padding-left: calc(0.8rem + 0.3rem) !important;
+        color: var(--secondary) !important;
+        padding-left: calc(0.8rem + 0.5rem) !important;
     }
-
     /* Quitar bordes molestos de Bootstrap */
     .accordion-button:focus {
-        border-color: var(--primary);
-        box-shadow: 0 0 0 0.1rem rgba(16, 185, 129, 0.25);
+        border-color: var(--secondary);
+        box-shadow: 0 0 0 0.1rem rgba(207, 232, 225, 0.25);
     }
 
     /* ============================================

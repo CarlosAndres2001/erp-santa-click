@@ -1,7 +1,24 @@
 /* ============================================
    NEXUS CORE - VERSIÓN COMPACTA MEJORADA
    ============================================ */
-:root{--primary:#10b981;--bg-elevated: #1f2937;--primary-hover:#059669;--bg-dark:#0f1115;--bg-sidebar:#16191f;--bg-card:#1a1d23;--text-main:#fff;--text-muted:#9ca3af;--border:#2d3139;--radius:0.5rem;--transition:all .2s ease;--topbar-height:48px;--sidebar-width:240px}
+/*:root{--primary:var(--accent);--bg-elevated: #1f2937;--primary-hover:var(--primary);--bg-dark:#0f1115;--bg-sidebar:#16191f;--bg-card:#1a1d23;--text-main:#fff;--text-muted:#9ca3af;--border:#2d3139;--radius:0.5rem;--transition:all .2s ease;--topbar-height:48px;--sidebar-width:240px}*/
+:root{
+  --primary:#002941;
+  --primary-hover:#003a5c;
+  --secondary:#cfe8e1;
+  --accent:#7fd1c4;
+  --bg-dark:#09141f;
+  --bg-sidebar:#09141f;
+  --bg-card:#002941;
+  --bg-elevated:#003a5c;
+  --text-main:#fff;
+  --text-muted:#cfe8e1;
+  --border:#003a5c;
+  --radius:0.5rem;
+  --transition:all .2s ease;
+  --topbar-height:48px;
+  --sidebar-width:240px;
+}
 body{background-color:var(--bg-dark);color:var(--text-main);font-family:'Poppins',sans-serif;margin:0;overflow:hidden;display:flex;flex-direction:column;font-size:13px}
 
 /* ==============================
@@ -19,18 +36,18 @@ body{background-color:var(--bg-dark);color:var(--text-main);font-family:'Poppins
    SIDEBAR & ACCORDIONS - MEJORADO
    ============================== */
 .sidebar{position:fixed;top:var(--topbar-height);left:0;width:var(--sidebar-width);height:calc(100vh - var(--topbar-height));background:var(--bg-sidebar);border-right:1px solid var(--border);transition:var(--transition);overflow:auto;padding:.5rem 0}
-.sidebar .accordion{--bs-accordion-bg:transparent;--bs-accordion-border-color:transparent;--bs-accordion-btn-color:var(--text-muted);--bs-accordion-btn-bg:transparent;--bs-accordion-active-color:var(--primary);--bs-accordion-active-bg:rgba(16,185,129,.1)}
+.sidebar .accordion{--bs-accordion-bg:transparent;--bs-accordion-border-color:transparent;--bs-accordion-btn-color:var(--text-muted);--bs-accordion-btn-bg:transparent;--bs-accordion-active-color:var(--primary);--bs-accordion-active-bg:rgba(207,232,225,.1)}
 .sidebar .accordion-item{background:transparent;border:none;margin-bottom:.1rem}
 .sidebar .accordion-button{font-size:.75rem;padding:.2rem 1rem;box-shadow:none!important;gap:.0rem}
-.sidebar .accordion-button i{font-size:1rem;min-width:1.4rem;color:var(--primary)}
+.sidebar .accordion-button i{font-size:1rem;min-width:1.4rem;color:var(--accent)}
 .sidebar .accordion-button::after{filter:invert(1);width:.7rem;height:.7rem;background-size:.7rem;margin-left:auto}
 .sidebar .accordion-body{padding:.5rem 0 .2rem 0}
 /* 👇 ELIMINA EL SANGRADO AQUÍ */
 .sidebar .accordion-body a{display:flex;align-items:center;padding:.2rem .8rem .4rem .8rem;color:var(--text-muted);text-decoration:none;font-size:.4rem;transition:var(--transition);border-radius:var(--radius);margin:.05rem .3rem;gap:.6rem}
-.sidebar .accordion-body a i{font-size:.8rem;min-width:1.2rem;color:var(--text-muted)}
+.sidebar .accordion-body a i{font-size:.8rem;min-width:1.2rem;color:var(--accent)}
 .sidebar .accordion-body a:hover{background:rgba(255,255,255,.05);color:var(--primary)}
 .sidebar .accordion-body a:hover i{color:var(--primary)}
-.sidebar .accordion-button:not(.collapsed){color:var(--primary);background:rgba(16,185,129,.05)}
+.sidebar .accordion-button:not(.collapsed){color:var(--primary);background:rgba(207,232,225,.05)}
 .sidebar .accordion-button:not(.collapsed) i{color:var(--primary)}
 .sidebar::-webkit-scrollbar{display:none}
 .sidebar{-ms-overflow-style:none;scrollbar-width:none;overflow-y:auto}
@@ -39,9 +56,9 @@ body{background-color:var(--bg-dark);color:var(--text-main);font-family:'Poppins
    SIDEBAR COLLAPSED - MEJORADO
    ============================== */
 .sidebar.collapsed{width:60px!important;left:0!important;overflow:visible!important}
-.sidebar.collapsed .accordion-button{padding:0!important;height:44px!important;width:60px!important;background:transparent!important;display:flex!important;justify-content:center!important;align-items:center!important;position:relative!important;gap:0!important}
+.sidebar.collapsed .accordion-button{padding:0!important;height:36px!important;width:60px!important;background:transparent!important;display:flex!important;justify-content:center!important;align-items:center!important;position:relative!important;gap:0!important}
 .sidebar.collapsed .accordion-button::after,.sidebar.collapsed .accordion-header span,.sidebar.collapsed .accordion-collapse{display:none!important}
-.sidebar.collapsed .accordion-button i{margin:0!important;font-size:1rem!important;color:var(--primary)!important;position:absolute!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;visibility:visible!important;min-width:auto!important}
+.sidebar.collapsed .accordion-button i{margin:0!important;font-size:1rem!important;color:var(--accent)!important;position:absolute!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;visibility:visible!important;min-width:auto!important}
 .sidebar.collapsed .accordion-button{font-size:0!important;color:transparent!important}
 body.sidebar-collapsed .main-content{margin-left:60px!important;width:calc(100% - 60px)!important}
 .sidebar.collapsed .accordion-button:hover::before{content:attr(data-name);position:absolute;left:68px;background:var(--primary);color:#fff;padding:4px 10px;border-radius:4px;font-size:11px;white-space:nowrap;z-index:1001;box-shadow:0 2px 8px rgba(0,0,0,.3)}
@@ -90,9 +107,9 @@ h5 i.bi{font-size:.95rem;color:var(--primary);margin-right:.3rem}
 /* ==============================
    BOTONES NEXUS - COMPACTOS
    ============================== */
-.btn-primary{background-color:var(--primary)!important;border:none!important;border-radius:var(--radius)!important;padding:.4rem .8rem!important;font-weight:500!important;transition:var(--transition)!important;box-shadow:0 2px 10px 0 rgba(16,185,129,.3)!important;font-size:.8rem}
+.btn-primary{background-color:var(--primary)!important;border:none!important;border-radius:var(--radius)!important;padding:.4rem .8rem!important;font-weight:500!important;transition:var(--transition)!important;box-shadow:0 2px 10px 0 rgba(0,41,65,.4)!important;font-size:.8rem}
 .btn-primary i{font-size:.9rem}
-.btn-primary:hover{background-color:var(--primary-hover)!important;transform:translateY(-1px)!important;box-shadow:0 4px 16px 0 rgba(16,185,129,.4)!important}
+.btn-primary:hover{background-color:var(--primary-hover)!important;transform:translateY(-1px)!important;box-shadow:0 4px 16px 0 rgba(0,41,65,.5)!important}
 .btn-secondary{background-color:#374151!important;border:1px solid var(--border)!important;border-radius:var(--radius)!important;color:#fff!important;padding:.4rem .8rem!important;font-size:.8rem}
 .btn-secondary i{font-size:.9rem}
 .btn-secondary:hover{background-color:#4b5563!important;transform:translateY(-1px)!important}
@@ -109,15 +126,25 @@ h5 i.bi{font-size:.95rem;color:var(--primary);margin-right:.3rem}
    TABLAS - COMPACTAS
    ============================== */
 .table{background-color:var(--bg-card)!important;color:var(--text-main)!important;border-collapse:separate!important;border-spacing:0!important;border-radius:var(--radius)!important;overflow:hidden!important;border:1px solid var(--border)!important;font-size:.8rem;margin-bottom:0!important}
-.table thead th{background-color:#1f2937!important;color:var(--primary)!important;text-transform:uppercase;font-size:.65rem;letter-spacing:.04em;padding:.5rem .6rem!important;border-bottom:2px solid var(--border)!important}
-.table thead th i{font-size:.75rem;color:var(--primary);margin-right:.3rem}
+.table thead th{background-color:#1f2937!important;color:var(--secondary)!important;text-transform:uppercase;font-size:.65rem;letter-spacing:.04em;padding:.5rem .6rem!important;border-bottom:2px solid var(--border)!important}
+.table thead th i{font-size:.75rem;color:var(--secondary);margin-right:.3rem}
 .table tbody td{padding:.4rem .6rem!important;vertical-align:middle!important;border-bottom:1px solid var(--border)!important}
 .table tbody td i{font-size:.9rem}
 .table tbody tr:hover{background-color:rgba(255,255,255,.02)!important}
 .table-striped>tbody>tr:nth-of-type(odd)>*{background-color:rgba(255,255,255,.02)!important;box-shadow:inset 0 0 0 9999px rgba(255,255,255,.02)!important}
 .table-sm td,.table-sm th{padding:.3rem .5rem!important}
 .table-responsive{background-color:transparent!important;border-radius:var(--radius)!important}
-
+/* Tablas: texto visible */
+.table tbody td {
+  color: var(--text-main) !important;
+}
+.table tbody td * {
+  color: inherit;
+}
+.table .text-muted,
+.table small {
+  color: var(--text-muted) !important;
+}
 /* DataTables - COMPACTO */
 .dataTables_wrapper{padding:.5rem 0!important;font-size:.8rem}
 .dataTables_wrapper .dataTables_filter input,.dataTables_wrapper .dataTables_length select{background-color:var(--bg-card)!important;border:1px solid var(--border)!important;color:#fff!important;border-radius:4px!important;padding:3px 6px!important;font-size:.75rem}
@@ -130,9 +157,9 @@ h5 i.bi{font-size:.95rem;color:var(--primary);margin-right:.3rem}
 /* ==============================
    ICONOS - MEJORADOS
    ============================== */
-i.bi{color:#10b981!important;font-size:1.1rem}
+i.bi{color:var(--accent)!important;font-size:1.1rem}
 .btn i.bi{color:#fff!important;font-size:.9rem}
-.table-dark i.bi{color:#10b981!important}
+.table-dark i.bi{color:var(--accent)!important}
 /* Iconos en títulos - ya definidos arriba en h1-h5 */
 
 /* ==============================
@@ -151,7 +178,7 @@ i.bi{color:#10b981!important;font-size:1.1rem}
    FORMULARIOS - COMPACTOS
    ============================== */
 .form-control,.form-select{background-color:var(--bg-card)!important;border:1px solid var(--border)!important;color:var(--text-main)!important;border-radius:var(--radius)!important;padding:.3rem .6rem!important;font-size:.8rem!important}
-.form-control:focus,.form-select:focus{border-color:var(--primary)!important;box-shadow:0 0 0 2px rgba(16,185,129,.2)!important;background-color:var(--bg-card)!important;color:var(--text-main)!important}
+.form-control:focus,.form-select:focus{border-color:var(--primary)!important;box-shadow:0 0 0 2px rgba(207,232,225,.2)!important;background-color:var(--bg-card)!important;color:var(--text-main)!important}
 .form-label{font-size:.75rem;font-weight:600;color:var(--text-muted);margin-bottom:.2rem}
 .form-group{margin-bottom:.6rem}
 .form-control-sm{padding:.2rem .4rem!important;font-size:.7rem!important}
@@ -161,7 +188,7 @@ i.bi{color:#10b981!important;font-size:1.1rem}
    SUBMENU - MEJORADO
    ============================== */
 /* Enlaces del submenú ya están en .sidebar .accordion-body a */
-.sidebar .accordion-body a.active{background:rgba(16,185,129,.12);color:var(--primary)}
+.sidebar .accordion-body a.active{background:rgba(207,232,225,.12);color:var(--primary)}
 .sidebar .accordion-body a.active i{color:var(--primary)}
 
 /* ==============================
@@ -181,15 +208,15 @@ body.light-mode .main-content{background-color:var(--bg-main)}
 body.light-mode .accordion-item{background-color:transparent;color:var(--text-main)}
 body.light-mode .accordion-button{background-color:transparent!important;color:var(--text-main)!important}
 body.light-mode .accordion-button::after{filter:brightness(0)}
-body.light-mode .accordion-button i{color:#059669!important}
+body.light-mode .accordion-button i{color:var(--primary)!important}
 body.light-mode .accordion-body a i{color:#6b7280!important}
-body.light-mode .accordion-body a:hover i{color:#059669!important}
-body.light-mode .accordion-button:not(.collapsed){color:#059669!important}
+body.light-mode .accordion-body a:hover i{color:var(--primary)!important}
+body.light-mode .accordion-button:not(.collapsed){color:var(--primary)!important}
 body.light-mode .table{background-color:#fff!important;color:#111827!important;border-color:#e5e7eb!important}
-body.light-mode .table thead th{background-color:#f9fafb!important;color:#059669!important;border-bottom:2px solid #e5e7eb!important}
+body.light-mode .table thead th{background-color:#f9fafb!important;color:var(--primary)!important;border-bottom:2px solid #e5e7eb!important}
 body.light-mode .dataTables_filter input{background-color:#fff!important;color:#000!important}
 body.light-mode .dataTables_length select{background-color:#fff!important;color:#000!important}
-body.light-mode .page-link{background-color:#fff!important;color:#059669!important}
+body.light-mode .page-link{background-color:#fff!important;color:var(--primary)!important}
 body.light-mode .form-control,.form-select{background-color:#fff!important;color:#000!important}
 body.light-mode .form-control:focus,.form-select:focus{background-color:#fff!important;color:#000!important}
 body.light-mode .card-body{background-color:#fff!important;color:#111827!important}
@@ -199,8 +226,8 @@ body.light-mode .modal-content h1,.modal-content h2,.modal-content h3,.modal-con
 body.light-mode .modal-content p{color:#4b5563!important}
 body.light-mode #cancelLogout{background:#f3f4f6!important;color:#111827!important}
 body.light-mode .dataTables_info{color:#4b5563!important}
-body.light-mode h3 i.bi{color:#059669!important}
-body.light-mode i.bi{color:#059669!important}
+body.light-mode h3 i.bi{color:var(--primary)!important}
+body.light-mode i.bi{color:var(--primary)!important}
 body.light-mode .btn i.bi{color:#fff!important}
 
 /* ==============================
@@ -216,7 +243,7 @@ body.light-mode .btn i.bi{color:#fff!important}
    ============================== */
 body:not(.light-mode) .table,body:not(.light-mode) .table-responsive,body:not(.light-mode) .dataTables_wrapper{background-color:transparent!important;color:var(--text-main)!important}
 body:not(.light-mode) .table td,body:not(.light-mode) .table th{background-color:var(--bg-card)!important;color:var(--text-main)!important;border-color:var(--border)!important}
-body:not(.light-mode) .table thead th{background-color:#1f2937!important;color:var(--primary)!important}
+
 body:not(.light-mode) .dataTables_filter input,body:not(.light-mode) .dataTables_length select{background-color:var(--bg-card)!important;color:#fff!important;border:1px solid var(--border)!important}
 body:not(.light-mode) .page-link{background-color:var(--bg-card)!important;border-color:var(--border)!important;color:var(--primary)!important}
 body:not(.light-mode) .page-item.active .page-link{background-color:var(--primary)!important;border-color:var(--primary)!important;color:#fff!important}
@@ -700,3 +727,10 @@ body.light-mode{color-scheme:light}
     background: color-mix(in srgb, var(--acento) 85%, black) !important;
     border-color: color-mix(in srgb, var(--acento) 85%, black) !important;
 }
+/* ==============================
+   COLORES DE MARCA - TÍTULOS E ICONOS
+============================== */
+h1, h2, h3, h4, h5 { color: var(--secondary); }
+h1 i.bi, h2 i.bi, h3 i.bi, h4 i.bi, h5 i.bi { color: var(--accent); }
+body.light-mode h1, body.light-mode h2, body.light-mode h3,
+body.light-mode h4, body.light-mode h5 { color: var(--primary); }

@@ -2,11 +2,11 @@
    VARIABLES
 ============================== */
 :root {
-  --primary-color: #10b981;  /* El verde Nexus que querías */
-  --secondary-color: #059669;
-  --light-color: #16191f;    /* Fondo oscuro de tu sidebar */
-  --dark-color: #0f1115;     /* Fondo base oscuro */
-  --text-color: #ffffff;     /* Texto blanco */
+  --primary-color: #002941;
+  --secondary-color: #cfe8e1;
+  --light-color: #001a2b;
+  --dark-color: #002941;
+  --text-color: #ffffff;
   --transition: all 0.3s ease;
   --radius: 0.75rem;
 }
@@ -24,7 +24,7 @@ body {
 
 h1, h2, h3, h4, h5 {
   font-weight: 700;
-  color: var(--primary-color);
+  color: var(--secondary-color);
 }
 
 p {
